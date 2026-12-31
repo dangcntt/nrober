@@ -78,6 +78,16 @@ namespace Mod.Graphics
             CamPixelOffsetY = 0;
         }
 
+        internal static void Reset()
+        {
+            prevMapId = int.MinValue;
+            prevCmx = 0;
+            prevCmy = 0;
+            CamPixelOffsetX = 0;
+            CamPixelOffsetY = 0;
+            Alpha = 1f;
+        }
+
         internal static void BeginFrame()
         {
             GameScr gs = GameScr.gI();

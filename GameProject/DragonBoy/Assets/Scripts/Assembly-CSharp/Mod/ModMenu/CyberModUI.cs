@@ -444,7 +444,18 @@ namespace Mod.ModMenu
         private static readonly List<Boss> tmpBosses = new List<Boss>(32);
         private static readonly List<GuideSection> tmpGuide = new List<GuideSection>(16);
         private static readonly List<ModMenuItemFunction> tmpDevs = new List<ModMenuItemFunction>(8);
-        private static readonly Dictionary<string, string> truncateCache = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly struct TruncKey : IEquatable<TruncKey>
+        {
+            public readonly string text;
+            public readonly int maxLen;
+            public TruncKey(string text, int maxLen) { this.text = text; this.maxLen = maxLen; }
+            public bool Equals(TruncKey other) => maxLen == other.maxLen && string.Equals(text, other.text, StringComparison.Ordinal);
+            public override bool Equals(object obj) => obj is TruncKey o && Equals(o);
+            public override int GetHashCode() => ((text != null ? text.GetHashCode() : 0) * 397) ^ maxLen;
+        }
+        private static readonly Dictionary<TruncKey, string> truncateCache = new Dictionary<TruncKey, string>();
+        private static readonly List<Mod.PickMob.ItemPickHistory.PickRecord> tmpHistFiltered = new List<Mod.PickMob.ItemPickHistory.PickRecord>(40);
+        private static readonly List<Skill> tmpPickableSkills = new List<Skill>(16);
 
         // Cached guide layout metrics (recomputed only when width or search changes)
         private static float lastGuideTextW = -1f;
@@ -557,7 +568,7 @@ namespace Mod.ModMenu
         internal static void OpenTab(int tabIndex)
         {
             Open();
-            activeTab = Mathf.Clamp(tabIndex, 0, Categories.Length - 1);
+            activeTab = Mathf.Clamp(tabIndex, 0, TabLabels.Length - 1);
             scrollPos = Vector2.zero;
         }
 
@@ -1028,8 +1039,10 @@ namespace Mod.ModMenu
             // Smoked backdrop scrim
             DrawTex(new Rect(0, 0, uiW, uiH), texScrim);
 
-            float modalW = Mathf.Clamp(uiW - 120f, 680f, 820f);
-            float modalH = Mathf.Clamp(uiH - 92f, 412f, 496f);
+            float maxModalW = Mathf.Max(320f, uiW - 16f);
+            float maxModalH = Mathf.Max(260f, uiH - 16f);
+            float modalW = Mathf.Min(maxModalW, Mathf.Clamp(uiW - 120f, 680f, 820f));
+            float modalH = Mathf.Min(maxModalH, Mathf.Clamp(uiH - 92f, 412f, 496f));
             float modalX = Mathf.Round((uiW - modalW) * 0.5f);
             float modalY = Mathf.Round((uiH - modalH) * 0.5f + 8f);
             Rect modal = new Rect(modalX, modalY, modalW, modalH);
@@ -1631,14 +1644,15 @@ namespace Mod.ModMenu
             if (showPickHistory)
             {
                 List<Mod.PickMob.ItemPickHistory.PickRecord> allRecs = Mod.PickMob.ItemPickHistory.Records;
-                histFiltered = new List<Mod.PickMob.ItemPickHistory.PickRecord>(Math.Min(40, allRecs.Count));
-                for (int i = 0; i < allRecs.Count && histFiltered.Count < 40; i++)
+                tmpHistFiltered.Clear();
+                for (int i = 0; i < allRecs.Count && tmpHistFiltered.Count < 40; i++)
                 {
                     var r = allRecs[i];
                     if (r == null) continue;
                     if (MatchesSearch(r.ItemName, r.MapName, q))
-                        histFiltered.Add(r);
+                        tmpHistFiltered.Add(r);
                 }
+                histFiltered = tmpHistFiltered;
                 histRows = histFiltered.Count;
                 histCardH = 44f + (histRows == 0 ? 28f : histRows * 20f + 8f);
                 if (renderedCount > 0) totalH += sectionGap;
@@ -2245,7 +2259,8 @@ namespace Mod.ModMenu
 
 #if ENABLE_BOSS_COMBO || !PROD_BUILD
             Char meCombo = Char.myCharz();
-            List<Skill> pickableSkills = new List<Skill>(12);
+            tmpPickableSkills.Clear();
+            List<Skill> pickableSkills = tmpPickableSkills;
             if (meCombo != null && meCombo.vSkillFight != null)
             {
                 for (int i = 0; i < meCombo.vSkillFight.size(); i++)
@@ -2923,12 +2938,12 @@ namespace Mod.ModMenu
                 return s;
             if (truncateCache.Count > 256)
                 truncateCache.Clear();
-            string cacheKey = s.Length > 0 ? (maxLen + ":" + s) : s;
-            if (truncateCache.TryGetValue(cacheKey, out string cached))
+            TruncKey key = new TruncKey(s, maxLen);
+            if (truncateCache.TryGetValue(key, out string cached))
                 return cached;
             string clean = s.Replace('\n', ' ').Replace('\r', ' ');
             string res = clean.Length <= maxLen ? clean : clean.Substring(0, maxLen - 1) + "…";
-            truncateCache[cacheKey] = res;
+            truncateCache[key] = res;
             return res;
         }
 

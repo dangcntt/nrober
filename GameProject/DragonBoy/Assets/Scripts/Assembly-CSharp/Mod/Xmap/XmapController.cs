@@ -17,9 +17,15 @@ namespace Mod.Xmap
         static List<MapNext> way;
         static int indexWay;
         static bool isNextMapFailed;
+        static long lastReturnTownMs;
 
         protected override void update()
         {
+            if (!Session_ME.gI().isConnected() || GameCanvas.currentScreen != GameScr.gI())
+            {
+                finishXmap();
+                return;
+            }
             LogMod.writeLine($"[xmap][dbg] update {mapEnd}");
             if (way == null)
             {
@@ -33,8 +39,18 @@ namespace Mod.Xmap
                 LogMod.writeLine($"[xmap][dbg] Đang tạo dữ liệu map");
                 XmapAlgorithm.xmapData = new XmapData();
                 MainThreadDispatcher.Dispatch(XmapAlgorithm.xmapData.Load);
-                while (!XmapAlgorithm.xmapData.isLoaded)
-                    Thread.Sleep(100);
+                int waitMs = 0;
+                while (!XmapAlgorithm.xmapData.isLoaded && waitMs < 5000 && gI.IsActing)
+                {
+                    Thread.Sleep(50);
+                    waitMs += 50;
+                }
+                if (!XmapAlgorithm.xmapData.isLoaded)
+                {
+                    LogMod.writeLine($"[xmap][err] Timeout tải dữ liệu map");
+                    finishXmap();
+                    return;
+                }
                 try
                 {
                     XmapAlgorithm.xmapData.LoadLinkMapCapsule();
@@ -93,9 +109,14 @@ namespace Mod.Xmap
             {
                 if (me.IsCharDead())
                 {
-                    Service.gI().returnTownFromDead();
-                    isNextMapFailed = true;
-                    way = null;
+                    long now = mSystem.currentTimeMillis();
+                    if (now - lastReturnTownMs >= 4000L)
+                    {
+                        lastReturnTownMs = now;
+                        MainThreadDispatcher.Dispatch(() => Service.gI().returnTownFromDead());
+                        isNextMapFailed = true;
+                        way = null;
+                    }
                 }
                 else if (Utils.CanNextMap())
                 {
@@ -146,6 +167,8 @@ namespace Mod.Xmap
             LogMod.writeLine($"[xmap][info] Kết thúc xmap");
             way = null;
             isNextMapFailed = false;
+            lastReturnTownMs = 0L;
+            Pk9rXmap.ResetPendingState();
             gI.toggle(false);
         }
     }

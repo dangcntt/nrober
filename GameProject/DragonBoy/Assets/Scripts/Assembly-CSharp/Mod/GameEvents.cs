@@ -273,11 +273,12 @@ namespace Mod
         {
             ModMenuMain.SaveData();
             CustomBackground.SaveData();
+            CustomBackground.Cleanup();
+            Mod.PickMob.ItemPickHistory.FlushIfDirty(true);
 
             Setup.clearStringTrash();
             //SocketClient.gI.close();
             TeleportMenuMain.SaveData();
-            CustomBackground.SaveData();
             //CustomLogo.SaveData();
             //CustomCursor.SaveData();
             SetDo.SaveData();
@@ -655,6 +656,11 @@ namespace Mod
             ModMenuMain.Initialize();
             DynamicLinkManager.ResetSession();
             CyberModUI.Close();
+            P2ExpansionHooks.ResetServerHudState();
+            RenderSmooth.Reset();
+            CharEffectMain.Reset();
+            ListCharsInMap.Reset();
+            Mod.PickMob.ItemPickHistory.FlushIfDirty(true);
 
             //if (GameCanvas.loginScr == null)
             //    GameCanvas.loginScr = new LoginScr();
@@ -815,6 +821,9 @@ namespace Mod
         {
             Utils.UpdateWaypointChangeMap();
             GameScr.gI().pts = null;
+            ListCharsInMap.Reset();
+            CharEffectMain.OnMapChanged();
+            Mod.PickMob.ItemPickHistory.FlushIfDirty(true);
             P2ExpansionHooks.OnMapLoaded(TileMap.mapID);
         }
 
@@ -1361,10 +1370,12 @@ namespace Mod
 
         internal static bool OnSkillPaint(Skill skill, int x, int y, mGraphics g)
         {
+            if (skill == null || skill.template == null)
+                return true;
             if (!HideGameUI.isEnabled)
                 SmallImage.drawSmallImage(g, skill.template.iconId, x, y, 0, StaticObj.VCENTER_HCENTER);
             long coolingDown = mSystem.currentTimeMillis() - skill.lastTimeUseThisSkill;
-            if (coolingDown < skill.coolDown)
+            if (coolingDown < skill.coolDown && skill.coolDown > 0)
             {
                 float opacity = .6f;
                 int realX = x - 11;
@@ -1375,10 +1386,12 @@ namespace Mod
                 g.fillRect(realX, realY, 22, 22);
                 float coolDownRatio = 1 - coolingDown / (float)skill.coolDown;
                 CustomGraphics.drawCooldownRect(x, y, 22, 22, coolDownRatio, color);
-                string cooldownStr = $"{(skill.coolDown - coolingDown) / 1000f:#.0}".Replace(',', '.');
-                if (cooldownStr.Length > 4)
-                    cooldownStr = cooldownStr.Substring(0, cooldownStr.IndexOf('.'));
-                mFont.tahoma_7_yellow.drawString(g, cooldownStr, x + 1, y - 12 + mFont.tahoma_7.getHeight() / 2, mFont.CENTER);
+                if (CombatOverlay.ShowSkillCooldown)
+                {
+                    string cooldownStr = CombatOverlay.FormatCooldown(skill.coolDown - coolingDown);
+                    if (cooldownStr.Length > 0)
+                        mFont.tahoma_7_yellow.drawString(g, cooldownStr, x + 1, y - 12 + mFont.tahoma_7.getHeight() / 2, mFont.CENTER);
+                }
             }
             else
                 skill.paintCanNotUseSkill = false;
@@ -1391,46 +1404,70 @@ namespace Mod
             {
                 new Thread(delegate ()
                 {
-                    int previousDisguiseId = -1;
-                    if (Char.myCharz().arrItemBody[5] == null || (Char.myCharz().arrItemBody[5] != null && (Char.myCharz().arrItemBody[5].template.id < 592 || Char.myCharz().arrItemBody[5].template.id > 594)))
+                    try
                     {
-                        if (Char.myCharz().arrItemBody[5] != null)
-                            previousDisguiseId = Char.myCharz().arrItemBody[5].template.id;
-                        for (int i = 0; i < Char.myCharz().arrItemBag.Length; i++)
+                        Char me = Char.myCharz();
+                        if (me == null || me.arrItemBody == null || me.arrItemBody.Length <= 5 || me.arrItemBag == null)
                         {
-                            Item item = Char.myCharz().arrItemBag[i];
-                            if (item != null && item.template.id >= 592 && item.template.id <= 594)
+                            MainThreadDispatcher.Dispatch(() => GameEventHook.Service_gotoPlayer_original(Service.gI(), id));
+                            return;
+                        }
+                        int previousDisguiseId = -1;
+                        Item curDisguise = me.arrItemBody[5];
+                        int curId = (curDisguise != null && curDisguise.template != null) ? curDisguise.template.id : -1;
+                        if (curId < 592 || curId > 594)
+                        {
+                            if (curId >= 0)
+                                previousDisguiseId = curId;
+                            for (int i = 0; i < me.arrItemBag.Length; i++)
                             {
-                                do
+                                Item item = me.arrItemBag[i];
+                                if (item != null && item.template != null && item.template.id >= 592 && item.template.id <= 594)
                                 {
-                                    Service.gI().getItem(4, (sbyte)i);
-                                    Thread.Sleep(250);
+                                    sbyte bagIdx = (sbyte)i;
+                                    for (int attempt = 0; attempt < 8; attempt++)
+                                    {
+                                        MainThreadDispatcher.Dispatch(() => Service.gI().getItem(4, bagIdx));
+                                        Thread.Sleep(250);
+                                        Item body5 = me.arrItemBody[5];
+                                        int b5Id = (body5 != null && body5.template != null) ? body5.template.id : -1;
+                                        if (b5Id >= 592 && b5Id <= 594)
+                                            break;
+                                    }
+                                    break;
                                 }
-                                while (Char.myCharz().arrItemBody[5].template.id < 592 || Char.myCharz().arrItemBody[5].template.id > 594);
-                                break;
+                            }
+                        }
+                        MainThreadDispatcher.Dispatch(() => GameEventHook.Service_gotoPlayer_original(Service.gI(), id));
+                        if (previousDisguiseId != -1)
+                        {
+                            Thread.Sleep(500);
+                            for (int j = 0; j < me.arrItemBag.Length; j++)
+                            {
+                                Item item = me.arrItemBag[j];
+                                if (item != null && item.template != null && item.template.id == previousDisguiseId)
+                                {
+                                    sbyte restoreIdx = (sbyte)j;
+                                    for (int attempt = 0; attempt < 8; attempt++)
+                                    {
+                                        MainThreadDispatcher.Dispatch(() => Service.gI().getItem(4, restoreIdx));
+                                        Thread.Sleep(250);
+                                        Item body5 = me.arrItemBody[5];
+                                        int b5Id = (body5 != null && body5.template != null) ? body5.template.id : -1;
+                                        if (b5Id == previousDisguiseId)
+                                            break;
+                                    }
+                                    break;
+                                }
                             }
                         }
                     }
-                    GameEventHook.Service_gotoPlayer_original(Service.gI(), id);
-                    if (previousDisguiseId != -1)
+                    catch (Exception ex)
                     {
-                        Thread.Sleep(500);
-                        for (int j = 0; j < Char.myCharz().arrItemBag.Length; j++)
-                        {
-                            Item item = Char.myCharz().arrItemBag[j];
-                            if (item != null && item.template.id == previousDisguiseId)
-                            {
-                                do
-                                {
-                                    Service.gI().getItem(4, (sbyte)j);
-                                    Thread.Sleep(250);
-                                }
-                                while (Char.myCharz().arrItemBody[5].template.id != previousDisguiseId);
-                                break;
-                            }
-                        }
+                        Debug.LogException(ex);
                     }
-                }).Start();
+                })
+                { IsBackground = true }.Start();
                 return true;
             }
             else
@@ -1684,14 +1721,10 @@ namespace Mod
             float sy = y * mGraphics.zoomLevel + (g.isTranslate ? g.translateY : 0);
             Color prevNormal = s.normal.textColor;
             Color prevHover = s.hover.textColor;
-            Color outline = new Color(0f, 0f, 0f, 0.90f);
             barTextContent.text = text;
-            s.normal.textColor = s.hover.textColor = outline;
-            GUI.Label(new Rect(sx - 1f, sy, ScaleGUI.WIDTH, 100f), barTextContent, s);
-            GUI.Label(new Rect(sx + 1f, sy, ScaleGUI.WIDTH, 100f), barTextContent, s);
-            GUI.Label(new Rect(sx, sy - 1f, ScaleGUI.WIDTH, 100f), barTextContent, s);
-            GUI.Label(new Rect(sx, sy + 1f, ScaleGUI.WIDTH, 100f), barTextContent, s);
+            s.normal.textColor = s.hover.textColor = new Color(0f, 0f, 0f, 0.92f);
             GUI.Label(new Rect(sx + 1f, sy + 1f, ScaleGUI.WIDTH, 100f), barTextContent, s);
+            GUI.Label(new Rect(sx - 1f, sy - 0.5f, ScaleGUI.WIDTH, 100f), barTextContent, s);
             s.normal.textColor = s.hover.textColor = Color.yellow;
             GUI.Label(new Rect(sx, sy, ScaleGUI.WIDTH, 100f), barTextContent, s);
             s.normal.textColor = prevNormal;

@@ -27,13 +27,23 @@ namespace Mod.Xmap
 
         internal void Load()
         {
-            LoadLinks();
-            LoadLinksAutoWaypoint();
-            AddLinksHome();
-            LoadLinkSieuThi();
-            LoadLinkToCold();
-            LoadLinkNhanThoiKhong();
-            isLoaded = true;
+            try
+            {
+                LoadLinks();
+                LoadLinksAutoWaypoint();
+                AddLinksHome();
+                LoadLinkSieuThi();
+                LoadLinkToCold();
+                LoadLinkNhanThoiKhong();
+            }
+            catch (Exception ex)
+            {
+                LogMod.writeLine($"[xmap][err] Lỗi khởi tạo dữ liệu Xmap\n{ex}");
+            }
+            finally
+            {
+                isLoaded = true;
+            }
         }
 
         #region Groups
@@ -63,31 +73,38 @@ namespace Mod.Xmap
 
         static void LoadGroupMaps(TextReader reader)
         {
-            string textLine;
-            string textLine2;
-            while ((textLine = reader.ReadLine()) != null)
+            using (reader)
             {
-                textLine = textLine.Trim();
-                if (textLine.StartsWith("#") || textLine == "")
-                    continue;
-                textLine2 = reader.ReadLine().Trim();
-                string[] textData = textLine2.Split(' ');
-                var data = Array.ConvertAll(textData, int.Parse).ToList();
-                string[] groupNames = textLine.Split('|');
-                if (groups.Any(gM => gM.names.SequenceEqual(groupNames)))
+                string textLine;
+                string textLine2;
+                while ((textLine = reader.ReadLine()) != null)
                 {
-                    GroupMap groupMap = groups.First(gM => gM.names.SequenceEqual(groupNames));
-                    foreach (var item in data)
+                    textLine = textLine.Trim();
+                    if (textLine.StartsWith("#") || textLine == "")
+                        continue;
+                    string raw2 = reader.ReadLine();
+                    if (raw2 == null)
+                        break;
+                    textLine2 = raw2.Trim();
+                    if (textLine2.Length == 0)
+                        continue;
+                    string[] textData = textLine2.Split(' ');
+                    var data = Array.ConvertAll(textData, int.Parse).ToList();
+                    string[] groupNames = textLine.Split('|');
+                    if (groups.Any(gM => gM.names.SequenceEqual(groupNames)))
                     {
-                        if (groupMap.maps.Contains(item))
-                            continue;
-                        groupMap.maps.Add(item);
+                        GroupMap groupMap = groups.First(gM => gM.names.SequenceEqual(groupNames));
+                        foreach (var item in data)
+                        {
+                            if (groupMap.maps.Contains(item))
+                                continue;
+                            groupMap.maps.Add(item);
+                        }
                     }
+                    else
+                        groups.Add(new GroupMap(groupNames, data));
                 }
-                else 
-                    groups.Add(new GroupMap(groupNames, data));
             }
-            reader.Dispose();
         }
 
         static void LoadGroupMapsFromFile(string path)
@@ -106,11 +123,13 @@ namespace Mod.Xmap
             try
             {
                 TextAsset textAsset = Resources.Load<TextAsset>("TextData/GroupMapsXmap");
-                LoadGroupMaps(new StringReader(textAsset.text));
+                if (textAsset != null)
+                    LoadGroupMaps(new StringReader(textAsset.text));
             }
             catch (Exception e)
             {
-                GameScr.info1.addInfo(e.Message, 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(e.Message, 0);
             }
             RemoveMapsHomeInGroupMaps();
         }
@@ -126,23 +145,27 @@ namespace Mod.Xmap
         #region Manual Links
         void LoadLinks(TextReader reader)
         {
-            string textLine;
-            while ((textLine = reader.ReadLine()) != null)
+            using (reader)
             {
-                textLine = textLine.Trim();
-                if (textLine.StartsWith("#") || textLine.Equals(""))
-                    continue;
-                var data = Array.ConvertAll(textLine.Split(' '), int.Parse);
-                var mapStart = data[0];
-                var to = data[1];
-                var typeMapNext = (TypeMapNext)data[2];
-                var lenInfo = data.Length - 3;
-                var info = new int[lenInfo];
-                Array.Copy(data, 3, info, 0, lenInfo);
-                if (mapStart >= 0 && mapStart < links.Length && to >= 0 && to < links.Length)
-                    links[mapStart].Add(new MapNext(mapStart, to, typeMapNext, info));
+                string textLine;
+                while ((textLine = reader.ReadLine()) != null)
+                {
+                    textLine = textLine.Trim();
+                    if (textLine.StartsWith("#") || textLine.Equals(""))
+                        continue;
+                    var data = Array.ConvertAll(textLine.Split(' '), int.Parse);
+                    if (data.Length < 3)
+                        continue;
+                    var mapStart = data[0];
+                    var to = data[1];
+                    var typeMapNext = (TypeMapNext)data[2];
+                    var lenInfo = data.Length - 3;
+                    var info = new int[lenInfo];
+                    Array.Copy(data, 3, info, 0, lenInfo);
+                    if (mapStart >= 0 && mapStart < links.Length && to >= 0 && to < links.Length)
+                        links[mapStart].Add(new MapNext(mapStart, to, typeMapNext, info));
+                }
             }
-            reader.Dispose();
         }
 
         void LoadLinksFromFile(string path)
@@ -161,7 +184,8 @@ namespace Mod.Xmap
         void LoadLinksFromResource()
         {
             TextAsset textAsset = Resources.Load<TextAsset>("TextData/LinkMapsXmap");
-            LoadLinks(new StringReader(textAsset.text));
+            if (textAsset != null)
+                LoadLinks(new StringReader(textAsset.text));
         }
 
         void LoadLinks()
@@ -211,10 +235,12 @@ namespace Mod.Xmap
             }
 
             var panel = GameCanvas.panel;
-            var mapNames = panel != null ? panel.mapNames : null;
-            var planetNames = panel != null ? panel.planetNames : null;
-            if (mapNames == null || mapNames.Length == 0)
+            var mapNamesSrc = panel != null ? panel.mapNames : null;
+            var planetNamesSrc = panel != null ? panel.planetNames : null;
+            if (mapNamesSrc == null || mapNamesSrc.Length == 0)
                 return;
+            var mapNames = (string[])mapNamesSrc.Clone();
+            var planetNames = planetNamesSrc != null ? (string[])planetNamesSrc.Clone() : null;
 
             var length = mapNames.Length;
             for (int select = 0; select < length; select++)
@@ -230,24 +256,27 @@ namespace Mod.Xmap
         #region Auto Links
         void LoadLinksAutoWaypoint(TextReader reader)
         {
-            string textLine;
-            while ((textLine = reader.ReadLine()) != null)
+            using (reader)
             {
-                textLine = textLine.Trim();
-                if (textLine.StartsWith("#") || textLine.Equals(""))
-                    continue;
-                var data = Array.ConvertAll(textLine.Split(' '), int.Parse);
-
-                int length = data.Length;
-                for (int i = 0; i < length; i++)
+                string textLine;
+                while ((textLine = reader.ReadLine()) != null)
                 {
-                    var mapStart = data[i];
-                    if (mapStart < 0 || mapStart >= links.Length)
+                    textLine = textLine.Trim();
+                    if (textLine.StartsWith("#") || textLine.Equals(""))
                         continue;
-                    if (i != 0 && data[i - 1] >= 0 && data[i - 1] < links.Length)
-                        links[mapStart].Add(new MapNext(mapStart, to: data[i - 1], TypeMapNext.AutoWaypoint, new int[0]));
-                    if (i != length - 1 && data[i + 1] >= 0 && data[i + 1] < links.Length)
-                        links[mapStart].Add(new MapNext(mapStart, to: data[i + 1], TypeMapNext.AutoWaypoint, new int[0]));
+                    var data = Array.ConvertAll(textLine.Split(' '), int.Parse);
+
+                    int length = data.Length;
+                    for (int i = 0; i < length; i++)
+                    {
+                        var mapStart = data[i];
+                        if (mapStart < 0 || mapStart >= links.Length)
+                            continue;
+                        if (i != 0 && data[i - 1] >= 0 && data[i - 1] < links.Length)
+                            links[mapStart].Add(new MapNext(mapStart, to: data[i - 1], TypeMapNext.AutoWaypoint, new int[0]));
+                        if (i != length - 1 && data[i + 1] >= 0 && data[i + 1] < links.Length)
+                            links[mapStart].Add(new MapNext(mapStart, to: data[i + 1], TypeMapNext.AutoWaypoint, new int[0]));
+                    }
                 }
             }
         }
@@ -257,7 +286,8 @@ namespace Mod.Xmap
             try
             {
                 TextAsset textAsset = Resources.Load<TextAsset>("TextData/AutoLinkMapsWaypoint");
-                LoadLinksAutoWaypoint(new StringReader(textAsset.text));
+                if (textAsset != null)
+                    LoadLinksAutoWaypoint(new StringReader(textAsset.text));
             }
             catch (Exception e)
             {
@@ -286,6 +316,8 @@ namespace Mod.Xmap
 
         void AddLinksHome()
         {
+            if (Char.myCharz() == null)
+                return;
             int cgender = Char.myCharz().cgender;
             int mapHome = XmapUtils.getIdMapHome(cgender);
             int mapLang = XmapUtils.getIdMapLang(cgender);
@@ -295,6 +327,8 @@ namespace Mod.Xmap
 
         void LoadLinkSieuThi()
         {
+            if (Char.myCharz() == null)
+                return;
             const int npcId = 10;
             const int select = 0;
             int offset = Char.myCharz().cgender;

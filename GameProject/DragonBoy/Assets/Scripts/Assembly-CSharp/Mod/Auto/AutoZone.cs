@@ -23,6 +23,7 @@ namespace Mod.Auto
         private static long lastZoneReqMs;
         private static int scanStartZone = -1;
         private static int scanSteps;
+        private static int lastMapId = int.MinValue;
         private static bool pendingQuietHop;
 
         internal static bool HasTdltActive() => ItemTime.isExistItem(ID_ICON_TDLT) || GameScr.isAutoPlay;
@@ -152,7 +153,7 @@ namespace Mod.Auto
         private static void DoHopQuietest()
         {
             long now = mSystem.currentTimeMillis();
-            if (now < nextAllowedZoneChangeMs)
+            if (!DynamicLinkManager.IsAdmin && now < nextAllowedZoneChangeMs)
             {
                 int waitSec = Math.Max(1, (int)((nextAllowedZoneChangeMs - now + 999L) / 1000L));
                 if (GameScr.info1 != null)
@@ -189,12 +190,35 @@ namespace Mod.Auto
             }
         }
 
+        private static int FindZoneIndex(int[] zones, int zoneId)
+        {
+            if (zones == null)
+                return -1;
+            for (int i = 0; i < zones.Length; i++)
+            {
+                if (zones[i] == zoneId)
+                    return i;
+            }
+            return -1;
+        }
+
         internal static void Update()
         {
-            if (GameCanvas.currentScreen != GameScr.gI() || Char.isLoadingMap)
+            if (GameCanvas.currentScreen != GameScr.gI() || !Session_ME.gI().isConnected())
+            {
+                IsScanningBoss = false;
+                pendingQuietHop = false;
                 return;
-            if (!Session_ME.gI().isConnected())
+            }
+            if (Char.isLoadingMap)
                 return;
+            if (TileMap.mapID != lastMapId)
+            {
+                lastMapId = TileMap.mapID;
+                pendingQuietHop = false;
+                IsScanningBoss = false;
+                scanSteps = 0;
+            }
             long now = mSystem.currentTimeMillis();
             long cooldownMs = GetZoneCooldownMs();
 
@@ -214,7 +238,8 @@ namespace Mod.Auto
             if (IsScanningBoss)
             {
                 // Always check current zone immediately for a live Boss before waiting on hop cooldown
-                if (GameScr.vCharInMap != null)
+                Char meScan = Char.myCharz();
+                if (meScan != null && GameScr.vCharInMap != null)
                 {
                     for (int i = 0; i < GameScr.vCharInMap.size(); i++)
                     {
@@ -222,8 +247,8 @@ namespace Mod.Auto
                         if (c != null && !c.IsCharDead() && Boss.IsBossChar(c))
                         {
                             IsScanningBoss = false;
-                            Char.myCharz().charFocus = c;
-                            Char.myCharz().mobFocus = null;
+                            meScan.charFocus = c;
+                            meScan.mobFocus = null;
                             if (GameScr.info1 != null)
                                 GameScr.info1.addInfo("Đã thấy Boss " + c.cName + " tại Khu " + TileMap.zoneID + "!", 0);
                             return;
@@ -233,7 +258,7 @@ namespace Mod.Auto
                 if (now >= nextAllowedZoneChangeMs && now - lastScanMs >= cooldownMs)
                 {
                     var gs = GameScr.gI();
-                    if (gs.zones == null || gs.zones.Length == 0)
+                    if (gs == null || gs.zones == null || gs.zones.Length == 0)
                     {
                         lastScanMs = now;
                         Service.gI().openUIZone();
@@ -247,15 +272,17 @@ namespace Mod.Auto
                             GameScr.info1.addInfo("Đã quét hết " + gs.zones.Length + " khu, chưa thấy Boss!", 0);
                         return;
                     }
-                    int nextIdx = (TileMap.zoneID + 1) % gs.zones.Length;
-                    if (nextIdx == scanStartZone)
+                    int curIdx = FindZoneIndex(gs.zones, TileMap.zoneID);
+                    int nextIdx = curIdx >= 0 ? (curIdx + 1) % gs.zones.Length : 0;
+                    int nextZoneId = gs.zones[nextIdx];
+                    if (nextZoneId == scanStartZone)
                     {
                         IsScanningBoss = false;
                         if (GameScr.info1 != null)
                             GameScr.info1.addInfo("Đã quét 1 vòng khu, chưa thấy Boss!", 0);
                         return;
                     }
-                    Service.gI().requestChangeZone(gs.zones[nextIdx], -1);
+                    Service.gI().requestChangeZone(nextZoneId, -1);
                     return;
                 }
             }

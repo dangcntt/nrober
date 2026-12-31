@@ -89,6 +89,8 @@ namespace Mod
             result = "";
             if (!VietKeyHandler.VietModeEnabled)
                 return false;
+            if (string.IsNullOrEmpty(str) || caretPos <= 0)
+                return false;
             if (inputType != TField.INPUT_TYPE_ANY || str.StartsWith("/"))
                 return false;
             result = VietKeyHandler.HandleTextInput(str, caretPos - 1);

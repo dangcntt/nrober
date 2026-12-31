@@ -37,6 +37,11 @@ namespace Mod.Auto
         {
             if (!IsEnabled)
                 return;
+            if (GameCanvas.currentScreen != GameScr.gI() || !Session_ME.gI().isConnected())
+            {
+                Stop();
+                return;
+            }
             if (GameCanvas.panel == null || !GameCanvas.panel.isShow || GameCanvas.panel.type != Panel.TYPE_COMBINE)
                 return;
             if (!GameCanvas.panel.isDoneCombine || InfoDlg.isShow)
@@ -72,8 +77,14 @@ namespace Mod.Auto
 
             if (GameCanvas.menu != null && GameCanvas.menu.showMenu)
             {
-                Service.gI().confirmMenu(21, 0);
-                GameCanvas.menu.showMenu = false;
+                Npc focus = Char.myCharz() != null ? Char.myCharz().npcFocus : null;
+                bool isBaHatMit = focus == null || focus.template == null || focus.template.npcTemplateId == 21;
+                bool hasItems = GameCanvas.menu.menuItems != null && GameCanvas.menu.menuItems.size() > 0;
+                if (isBaHatMit && hasItems)
+                {
+                    Service.gI().confirmMenu(21, 0);
+                    GameCanvas.menu.showMenu = false;
+                }
             }
             else
             {

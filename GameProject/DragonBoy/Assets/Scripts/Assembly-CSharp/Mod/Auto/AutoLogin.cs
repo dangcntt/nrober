@@ -15,6 +15,9 @@ namespace Mod.Auto
         static int lastX;
         static int lastY;
         static int steps;
+        static bool hadActiveSession;
+        static bool waitingConnection;
+        static long connectStartedAtMs;
 
         internal static void Update()
         {
@@ -43,8 +46,18 @@ namespace Mod.Auto
 
         static void CheckForDisconnected()
         {
+            if (GameCanvas.currentScreen is GameScr && Session_ME.gI().isConnected())
+            {
+                hadActiveSession = true;
+                return;
+            }
+            if (!hadActiveSession)
+                return;
+            if (GameCanvas.currentScreen is Mod.AccountManager.InGameAccountManager || GameCanvas.currentScreen is ServerListScreen)
+                return;
             if (GameCanvas.currentScreen is not GameScr || !Session_ME.gI().isConnected())
             {
+                waitingConnection = false;
                 lastTimeAttemptLogin = mSystem.currentTimeMillis();
                 if (GameCanvas.serverScreen != null)
                     GameCanvas.serverScreen.switchToMe();
@@ -57,13 +70,42 @@ namespace Mod.Auto
         {
             if (GameCanvas.currentScreen is GameScr)
             {
+                waitingConnection = false;
+                hadActiveSession = true;
                 steps = 2;
                 return;
             }
-            GameCanvas.startOKDlg(string.Format(Strings.autoLoginReattemptLoginIn, 30 - (mSystem.currentTimeMillis() - lastTimeAttemptLogin) / 1000) + '!');
-            if (mSystem.currentTimeMillis() - lastTimeAttemptLogin < 30000)
+            if (GameCanvas.currentScreen is Mod.AccountManager.InGameAccountManager)
+            {
+                waitingConnection = false;
+                hadActiveSession = false;
+                steps = 0;
                 return;
-            lastTimeAttemptLogin = mSystem.currentTimeMillis();
+            }
+            long now = mSystem.currentTimeMillis();
+            if (waitingConnection)
+            {
+                if (Session_ME.gI().isConnected())
+                {
+                    waitingConnection = false;
+                    string acc = Rms.loadRMSString("acc");
+                    string pass = Rms.loadRMSString("pass");
+                    if (string.IsNullOrEmpty(acc) || pass == null)
+                        return;
+                    Service.gI().login(acc, pass, GameMidlet.VERSION, 0);
+                    GameCanvas.startWaitDlg();
+                    return;
+                }
+                if (now - connectStartedAtMs > 10000L)
+                    waitingConnection = false;
+                return;
+            }
+            long remain = 30L - (now - lastTimeAttemptLogin) / 1000L;
+            if (remain > 0L)
+                GameCanvas.startOKDlg(string.Format(Strings.autoLoginReattemptLoginIn, remain) + '!');
+            if (now - lastTimeAttemptLogin < 30000)
+                return;
+            lastTimeAttemptLogin = now;
             if (GameCanvas.currentScreen is LoginScr && GameCanvas.serverScreen != null)
                 GameCanvas.serverScreen.switchToMe();
             Session_ME.gI().close();
@@ -72,12 +114,8 @@ namespace Mod.Auto
                 GameCanvas.loginScr = new LoginScr();
             GameCanvas.connect();
             GameCanvas.loginScr.switchToMe();
-            string acc = Rms.loadRMSString("acc");
-            string pass = Rms.loadRMSString("pass");
-            if (string.IsNullOrEmpty(acc) || pass == null)
-                return;
-            Service.gI().login(acc, pass, GameMidlet.VERSION, 0);
-            GameCanvas.startWaitDlg();
+            waitingConnection = true;
+            connectStartedAtMs = now;
         }
 
         static void GotoLastMapAndZone()
@@ -104,7 +142,7 @@ namespace Mod.Auto
 
         internal static void OnGameScrUpdate()
         {
-            if (!isEnabled || Time.timeScale <= 0f)
+            if (!isEnabled || Time.timeScale <= 0f || Char.isLoadingMap)
                 return;
             int interval = Mathf.Max(1, Mathf.RoundToInt(60f * Time.timeScale));
             if (steps == 0 && GameCanvas.gameTick % interval == 0)
@@ -115,7 +153,7 @@ namespace Mod.Auto
                 lastMapID = TileMap.mapID;
                 lastZoneID = TileMap.zoneID;
                 lastX = me.cx;
-                lastY = Utils.GetYGround(me.cx);
+                lastY = Utils.GetYGroundNear(me.cx, me.cy);
             }
         }
 

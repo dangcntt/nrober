@@ -21,8 +21,9 @@ namespace Mod.Auto
             }
             if (status == 4)
             {
+                sbyte porataIdx = Utils.getIndexItemBagByPriority(1933, 1930, 1819, 921, 454);
                 Utils.usePorata();
-                if (GameScr.info1 != null)
+                if (porataIdx >= 0 && GameScr.info1 != null)
                     GameScr.info1.addInfo("Đệ tử: Hợp thể (Porata)", 0);
                 return;
             }

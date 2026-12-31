@@ -357,18 +357,33 @@ public class mFont
 		return new Color((float)num3 / 256f, g, b);
 	}
 
+	private static readonly Color[] BigColors = new Color[7]
+	{
+		Color.red,
+		Color.yellow,
+		Color.green,
+		Color.white,
+		new Color((40404 >> 16 & 0xFF) / 256f, (40404 >> 8 & 0xFF) / 256f, (40404 & 0xFF) / 256f),
+		Color.red,
+		Color.black
+	};
+
+	private static readonly Color[] BigOutlineColors = new Color[6]
+	{
+		new Color((6029312 >> 16 & 0xFF) / 256f, (6029312 >> 8 & 0xFF) / 256f, (6029312 & 0xFF) / 256f),
+		new Color((7169025 >> 16 & 0xFF) / 256f, (7169025 >> 8 & 0xFF) / 256f, (7169025 & 0xFF) / 256f),
+		new Color((7680 >> 16 & 0xFF) / 256f, (7680 >> 8 & 0xFF) / 256f, (7680 & 0xFF) / 256f),
+		new Color(0f, 0f, 0f),
+		new Color((9264 >> 16 & 0xFF) / 256f, (9264 >> 8 & 0xFF) / 256f, (9264 & 0xFF) / 256f),
+		new Color((6029312 >> 16 & 0xFF) / 256f, (6029312 >> 8 & 0xFF) / 256f, (6029312 & 0xFF) / 256f)
+	};
+
 	public Color bigColor(int id)
 	{
-		return (new Color[7]
-		{
-			Color.red,
-			Color.yellow,
-			Color.green,
-			Color.white,
-			setColor(40404),
-			Color.red,
-			Color.black
-		})[id - 25];
+		int idx = id - 25;
+		if (idx < 0 || idx >= BigColors.Length)
+			return Color.white;
+		return BigColors[idx];
 	}
 
 	public void setColorByID(int ID)
@@ -385,17 +400,10 @@ public class mFont
 		x--;
 		if (id > 24)
 		{
-			Color[] array = new Color[6]
-			{
-				setColor(6029312),
-				setColor(7169025),
-				setColor(7680),
-				setColor(0),
-				setColor(9264),
-				setColor(6029312)
-			};
-			color1 = array[id - 25];
-			color2 = array[id - 25];
+			int oIdx = id - 25;
+			Color outlineCol = (oIdx >= 0 && oIdx < BigOutlineColors.Length) ? BigOutlineColors[oIdx] : Color.black;
+			color1 = outlineCol;
+			color2 = outlineCol;
 			_drawString(g, st, x + 1, y, align);
 			_drawString(g, st, x - 1, y, align);
 			_drawString(g, st, x, y - 1, align);
@@ -425,7 +433,7 @@ public class mFont
 			int num = ((align == 0) ? x : ((align != 1) ? (x - (getWidth(st) >> 1)) : (x - getWidth(st))));
 			for (int i = 0; i < length; i++)
 			{
-				int num2 = strFont.IndexOf(st[i] + string.Empty);
+				int num2 = strFont.IndexOf(st[i]);
 				if (num2 == -1)
 					num2 = 0;
 				if (num2 > -1)

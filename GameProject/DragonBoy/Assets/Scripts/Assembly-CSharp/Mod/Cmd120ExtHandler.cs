@@ -164,7 +164,7 @@ namespace Mod
         // sub 5 (S->C): [ver:1B][eventType:1B][claimableTotal:short][bpUnclaimed:short][dailyUnclaimed:short][bpLevel:short][bpXp:int][bpXpNext:int][vipActive:bool][toastTitle:UTF][toastBody:UTF][iconId:short]
         private static void ReadBpQuestToast(myReader r)
         {
-            if (r.available() < 20)
+            if (r.available() < 23)
             {
                 DrainRemaining(r);
                 return;
@@ -176,18 +176,41 @@ namespace Mod
                 return;
             }
             int eventType = r.readUnsignedByte(); // 0=snapshot, 1=toast, 2=badge
-            BpClaimableTotal = Math.Max(0, (int)r.readShort());
-            BpUnclaimed = Math.Max(0, (int)r.readShort());
-            DailyUnclaimed = Math.Max(0, (int)r.readShort());
-            BpLevel = Math.Max(0, (int)r.readShort());
-            BpXp = Math.Max(0, r.readInt());
-            BpXpNext = Math.Max(0, r.readInt());
-            BpVipActive = r.readBoolean();
+            int claimableTotal = Math.Max(0, (int)r.readShort());
+            int bpUnclaimed = Math.Max(0, (int)r.readShort());
+            int dailyUnclaimed = Math.Max(0, (int)r.readShort());
+            int bpLevel = Math.Max(0, (int)r.readShort());
+            int bpXp = Math.Max(0, r.readInt());
+            int bpXpNext = Math.Max(0, r.readInt());
+            bool bpVipActive = r.readBoolean();
+            if (r.available() < 2)
+            {
+                DrainRemaining(r);
+                return;
+            }
             string toastTitle = r.readUTF();
+            if (r.available() < 2)
+            {
+                DrainRemaining(r);
+                return;
+            }
             string toastBody = r.readUTF();
+            if (r.available() < 2)
+            {
+                DrainRemaining(r);
+                return;
+            }
             short iconId = r.readShort();
             if (ver > 1)
                 DrainRemaining(r);
+
+            BpClaimableTotal = claimableTotal;
+            BpUnclaimed = bpUnclaimed;
+            DailyUnclaimed = dailyUnclaimed;
+            BpLevel = bpLevel;
+            BpXp = bpXp;
+            BpXpNext = bpXpNext;
+            BpVipActive = bpVipActive;
 
             if (eventType == 1 && (!string.IsNullOrEmpty(toastTitle) || !string.IsNullOrEmpty(toastBody)))
                 P2ExpansionHooks.EnqueueToast(toastTitle, toastBody, iconId, 3500);

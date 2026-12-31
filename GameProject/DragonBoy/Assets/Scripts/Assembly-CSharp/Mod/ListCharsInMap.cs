@@ -28,6 +28,34 @@ namespace Mod
         static GUIStyle cachedFlagStyle;
         static GUIStyle cachedTitleStyle;
 
+        struct CachedRow
+        {
+            public int charId;
+            public int hp;
+            public int hpFull;
+            public int flag;
+            public int displayIdx;
+            public bool hasNRD;
+            public bool isBoss;
+            public bool isPet;
+            public string text;
+            public int width;
+        }
+        static readonly CachedRow[] rowCache = new CachedRow[16];
+        static int cachedTitleMapId = int.MinValue;
+        static int cachedTitleZoneId = int.MinValue;
+        static int cachedTitleCount = -1;
+        static int cachedTitleMaxPl = -1;
+        static int cachedTitleZoom = -1;
+        static string cachedTitleText = "";
+        static int cachedTitleW = 0;
+        static int lastRowZoom = -1;
+
+        static void EnsureRowHeight()
+        {
+            distanceBetweenLines = Utils.IsMobile() ? 11 : 8;
+        }
+
         static void EnsureStyles()
         {
             int zl = Math.Max(1, mGraphics.zoomLevel);
@@ -149,56 +177,83 @@ namespace Mod
         static void PaintListChars(mGraphics g)
         {
             EnsureStyles();
+            EnsureRowHeight();
+            int zl = Math.Max(1, mGraphics.zoomLevel);
+            if (lastRowZoom != zl)
+            {
+                lastRowZoom = zl;
+                for (int r = 0; r < rowCache.Length; r++)
+                    rowCache[r].charId = int.MinValue;
+            }
             int skippedCharCount = 0;
-            List<KeyValuePair<string, GUIStyle>> charDescriptions = new List<KeyValuePair<string, GUIStyle>>();
             int start = 0;
             if (listChars.Count > MAX_CHAR)
                 start = listChars.Count - MAX_CHAR;
-            for (int i = start - offset; i < listChars.Count - offset; i++)
+            int visibleStart = start - offset;
+            int visibleEnd = listChars.Count - offset;
+            if (visibleStart < 0) visibleStart = 0;
+            if (visibleEnd > listChars.Count) visibleEnd = listChars.Count;
+            int slotCount = 0;
+            for (int i = visibleStart; i < visibleEnd && slotCount < rowCache.Length; i++)
             {
                 GUIStyle style = cachedCharStyle;
-                #region Format
                 Char ch = listChars[i];
-                string charDesc = $"<color=orange>{ch.GetClanTag()}</color>{ch.GetNameWithoutClanTag(true)} {formatHP(ch)}";
-                if (ch.IsNormalChar())
-                    charDesc += $" - {ch.GetGender(true)} [{ch.charID}]";
-                if (ch.IsPet())
-                {
-                    charDesc += $" - {ch.GetGender(true)}";
-                    Char chMaster = GameScr.findCharInMap(-ch.charID);
-                    if (chMaster != null)
-                        charDesc += string.Format(Strings.someonePet, chMaster.GetNameWithoutClanTag(true));
-                    else
-                        charDesc += Strings.petLostMaster;
+                bool isPet = ch.IsPet();
+                bool isBoss = ch.IsBoss();
+                bool hasNRD = ch.charEffectTime != null && ch.charEffectTime.hasBlackStarDragonBall;
+                int displayIdx = 0;
+                if (isPet || isBoss)
                     skippedCharCount++;
-                }
-                else if (!ch.IsBoss())
-                    charDesc = i + 1 - skippedCharCount + ". " + charDesc;
                 else
-                    skippedCharCount++;
-                //if ((Char.myCharz().isStandAndCharge || (!Char.myCharz().isDie && Char.myCharz().cgender == 2 && Char.myCharz().myskill == Char.myCharz().getSkill(Char.myCharz().nClass.skillTemplates[4]))) && SuicideRange.mapObjsInMyRange.Contains(ch))
-                //{
-                //    if (GameCanvas.gameTick % 40 > 20)
-                //        charDesc += " - <color=red>Trong tầm</color>";
-                //    else
-                //        charDesc += " - <color=yellow>Trong tầm</color>";
-                //}
-                if (ch.charEffectTime.hasBlackStarDragonBall || ch.IsBoss())
-                    charDesc = $"<color=red>{charDesc}</color>";
-                else if (ch.IsPet())
-                    charDesc = $"<color=cyan>{charDesc}</color>";
-                if (ch.cHP <= 0)
-                    charDesc = $"<color=black>{charDesc}</color>";
+                    displayIdx = i + 1 - skippedCharCount;
 
-                charDescriptions.Add(new KeyValuePair<string, GUIStyle>(charDesc, /*mfont*/style));
-                maxLength = Math.Max(maxLength, Utils.getWidth(charDescriptions[i - start + offset].Value, charDesc) + (ch.cFlag != 0 ? (distanceBetweenLines + 1) : 0));
-                #endregion
+                ref CachedRow row = ref rowCache[slotCount];
+                if (row.charId != ch.charID || row.hp != ch.cHP || row.hpFull != ch.cHPFull
+                    || row.flag != ch.cFlag || row.displayIdx != displayIdx
+                    || row.hasNRD != hasNRD || row.isBoss != isBoss || row.isPet != isPet || row.text == null)
+                {
+                    string charDesc = $"<color=orange>{ch.GetClanTag()}</color>{ch.GetNameWithoutClanTag(true)} {formatHP(ch)}";
+                    if (ch.IsNormalChar())
+                        charDesc += $" - {ch.GetGender(true)} [{ch.charID}]";
+                    if (isPet)
+                    {
+                        charDesc += $" - {ch.GetGender(true)}";
+                        Char chMaster = GameScr.findCharInMap(-ch.charID);
+                        if (chMaster != null)
+                            charDesc += string.Format(Strings.someonePet, chMaster.GetNameWithoutClanTag(true));
+                        else
+                            charDesc += Strings.petLostMaster;
+                    }
+                    else if (!isBoss)
+                        charDesc = displayIdx + ". " + charDesc;
+                    if (hasNRD || isBoss)
+                        charDesc = $"<color=red>{charDesc}</color>";
+                    else if (isPet)
+                        charDesc = $"<color=cyan>{charDesc}</color>";
+                    if (ch.cHP <= 0)
+                        charDesc = $"<color=black>{charDesc}</color>";
+
+                    row.charId = ch.charID;
+                    row.hp = ch.cHP;
+                    row.hpFull = ch.cHPFull;
+                    row.flag = ch.cFlag;
+                    row.displayIdx = displayIdx;
+                    row.hasNRD = hasNRD;
+                    row.isBoss = isBoss;
+                    row.isPet = isPet;
+                    row.text = charDesc;
+                    row.width = Utils.getWidth(style, charDesc);
+                }
+                maxLength = Math.Max(maxLength, row.width + (ch.cFlag != 0 ? (distanceBetweenLines + 1) : 0));
+                slotCount++;
             }
             FillBackground(g);
-            for (int i = start - offset; i < listChars.Count - offset; i++)
+            slotCount = 0;
+            for (int i = visibleStart; i < visibleEnd && slotCount < rowCache.Length; i++, slotCount++)
             {
                 int offsetPaint = 0;
                 Char ch = listChars[i];
+                int rowY = y + 1 + distanceBetweenLines * slotCount;
                 if (ch.cFlag != 0)
                 {
                     offsetPaint = distanceBetweenLines + 1;
@@ -206,41 +261,33 @@ namespace Mod
                     {
                         GUIStyle flagStyle = cachedFlagStyle;
                         if (ch.cFlag == 9)
-                            g.drawString("K", -(x + offsetX), mGraphics.zoomLevel - 3 + y + distanceBetweenLines * (i - start + offset), flagStyle);
+                            g.drawString("K", -(x + offsetX), mGraphics.zoomLevel - 3 + y + distanceBetweenLines * slotCount, flagStyle);
                         if (ch.cFlag == 10)
-                            g.drawString("M", -(x + offsetX), mGraphics.zoomLevel - 3 + y + distanceBetweenLines * (i - start + offset), flagStyle);
+                            g.drawString("M", -(x + offsetX), mGraphics.zoomLevel - 3 + y + distanceBetweenLines * slotCount, flagStyle);
                     }
                     g.setColor(ch.GetFlagColor());
-                    g.fillRect(GameCanvas.w - (x + offsetX) - distanceBetweenLines + 1, y + 1 + distanceBetweenLines * (i - start + offset), distanceBetweenLines - 1, distanceBetweenLines - 1);
+                    g.fillRect(GameCanvas.w - (x + offsetX) - distanceBetweenLines + 1, rowY, distanceBetweenLines - 1, distanceBetweenLines - 1);
                 }
-                g.setColor(new Color(0.2f, 0.2f, 0.2f, 0.4f));
-                if (GameCanvas.isMouseFocus(GameCanvas.w - (x + offsetX) - maxLength - offsetPaint, y + 1 + distanceBetweenLines * (i - start + offset), maxLength, distanceBetweenLines - 1))
-                    g.setColor(new Color(0.2f, 0.2f, 0.2f, 0.7f));
-                if (Char.myCharz().charFocus == listChars[i])
+                bool hovered = GameCanvas.isMouseFocus(GameCanvas.w - (x + offsetX) - maxLength - offsetPaint, rowY, maxLength, distanceBetweenLines - 1);
+                g.setColor(hovered ? new Color(0.2f, 0.2f, 0.2f, 0.7f) : new Color(0.2f, 0.2f, 0.2f, 0.4f));
+                if (Char.myCharz().charFocus == ch)
                     g.setColor(new Color(1f, .5f, 0f, .5f));
-                //if (SuicideRange.isShowSuicideRange && SuicideRange.mapObjsInMyRange.Contains(listChars[i]))
-                //{
-                //    g.setColor(new Color(0.5f, 0.5f, 0f, 1f));
-                //    if (Char.myCharz().isStandAndCharge && GameCanvas.gameTick % 10 >= 5)
-                //        g.setColor(new Color(1f, 0f, 0f, 1f));
-                //}
-                g.fillRect(GameCanvas.w - (x + offsetX) - maxLength, y + 1 + distanceBetweenLines * (i - start + offset), maxLength - offsetPaint, distanceBetweenLines - 1);
-                if (GameCanvas.isMouseFocus(GameCanvas.w - (x + offsetX) - maxLength - offsetPaint, y + 1 + distanceBetweenLines * (i - start + offset), maxLength, distanceBetweenLines - 1))
+                g.fillRect(GameCanvas.w - (x + offsetX) - maxLength, rowY, maxLength - offsetPaint, distanceBetweenLines - 1);
+                ref CachedRow row = ref rowCache[slotCount];
+                if (hovered)
                 {
-                    int length = Utils.getWidth(charDescriptions[i - start + offset].Value, charDescriptions[i - start + offset].Key);
+                    int length = row.width;
                     g.setColor(Color.white);
-                    g.fillRect(GameCanvas.w - (x + offsetX) - length - offsetPaint + 1, y + distanceBetweenLines * (i - start + offset) + 7, length - 2, 1);
+                    g.fillRect(GameCanvas.w - (x + offsetX) - length - offsetPaint + 1, y + distanceBetweenLines * slotCount + distanceBetweenLines - 1, length - 2, 1);
                     int hp = ch.cHP;
                     int hpFull = ch.cHPFull;
                     float ratio = hpFull > 0 ? Mathf.Clamp01(hp / (float)hpFull) : 0f;
                     Color color = new Color(Mathf.Clamp(2 - ratio * 2, 0, 1), Mathf.Clamp(ratio * 2, 0, 1), 0);
                     g.setColor(color);
-                    g.fillRect(GameCanvas.w - (x + offsetX) - length - offsetPaint + 1, y + distanceBetweenLines * (i - start + offset) + 7, (int)(ratio * (length - 2)), 1);
+                    g.fillRect(GameCanvas.w - (x + offsetX) - length - offsetPaint + 1, y + distanceBetweenLines * slotCount + distanceBetweenLines - 1, (int)(ratio * (length - 2)), 1);
                 }
-                int offset2 = 0;
-                if (ch.IsBoss())
-                    offset2 = -1;
-                g.drawString(charDescriptions[i - start + offset].Key, -(x + offsetX) - offsetPaint, mGraphics.zoomLevel - 3 + y + distanceBetweenLines * (i - start + offset) + offset2, charDescriptions[i - start + offset].Value);
+                int offset2 = ch.IsBoss() ? -1 : 0;
+                g.drawString(row.text, -(x + offsetX) - offsetPaint, mGraphics.zoomLevel - 3 + y + distanceBetweenLines * slotCount + offset2, cachedCharStyle);
             }
         }
 
@@ -292,13 +339,25 @@ namespace Mod
             int maxPl = (GameScr.gI().maxPlayer != null && TileMap.zoneID >= 0 && TileMap.zoneID < GameScr.gI().maxPlayer.Length)
                 ? GameScr.gI().maxPlayer[TileMap.zoneID]
                 : 0;
-            float ratio = maxPl > 0 ? Mathf.Clamp01(count / (float)maxPl) : 0f;
-            Color color = new Color(Mathf.Clamp(ratio * 2, 0, 1), Mathf.Clamp(2 - ratio * 2, 0, 1), 0);
-            string hexColor = $"#{(int)(color.r * 255):x2}{(int)(color.g * 255):x2}{(int)(color.b * 255):x2}{(int)(color.a * 255):x2}";
-            string maxPlText = maxPl > 0 ? maxPl.ToString() : "?";
-            string str = $"<color=yellow>{TileMap.mapName}</color> {Strings.zone} <color=yellow>{TileMap.zoneID}</color> [<color={hexColor}>{count}</color>/<color=red>{maxPlText}</color>]";
             GUIStyle style = cachedTitleStyle;
-            titleWidth = Utils.getWidth(style, str);
+            int zl = Math.Max(1, mGraphics.zoomLevel);
+            if (cachedTitleMapId != TileMap.mapID || cachedTitleZoneId != TileMap.zoneID
+                || cachedTitleCount != count || cachedTitleMaxPl != maxPl || cachedTitleZoom != zl)
+            {
+                cachedTitleMapId = TileMap.mapID;
+                cachedTitleZoneId = TileMap.zoneID;
+                cachedTitleCount = count;
+                cachedTitleMaxPl = maxPl;
+                cachedTitleZoom = zl;
+                float ratio = maxPl > 0 ? Mathf.Clamp01(count / (float)maxPl) : 0f;
+                Color color = new Color(Mathf.Clamp(ratio * 2, 0, 1), Mathf.Clamp(2 - ratio * 2, 0, 1), 0);
+                string hexColor = $"#{(int)(color.r * 255):x2}{(int)(color.g * 255):x2}{(int)(color.b * 255):x2}{(int)(color.a * 255):x2}";
+                string maxPlText = maxPl > 0 ? maxPl.ToString() : "?";
+                cachedTitleText = $"<color=yellow>{TileMap.mapName}</color> {Strings.zone} <color=yellow>{TileMap.zoneID}</color> [<color={hexColor}>{count}</color>/<color=red>{maxPlText}</color>]";
+                cachedTitleW = Utils.getWidth(style, cachedTitleText);
+            }
+            string str = cachedTitleText;
+            titleWidth = cachedTitleW;
             g.setColor(new Color(.2f, .2f, .2f, .7f));
             g.fillRect(GameCanvas.w - (x + offsetX) - titleWidth + scrollBarWidth, y - distanceBetweenLines, titleWidth, 8);
             if (GameCanvas.isMouseFocus(GameCanvas.w - (x + offsetX) - titleWidth + scrollBarWidth, y - distanceBetweenLines, titleWidth, 8))
@@ -437,6 +496,24 @@ namespace Mod
         internal static void setState(bool value) => isEnabled = value;
 
         internal static void setStatePet(bool value) => isShowPet = value;
+
+        internal static void Reset()
+        {
+            listChars.Clear();
+            offset = 0;
+            maxLength = 0;
+            cachedTitleMapId = int.MinValue;
+            cachedTitleZoneId = int.MinValue;
+            cachedTitleCount = -1;
+            cachedTitleMaxPl = -1;
+            cachedTitleText = "";
+            cachedTitleW = 0;
+            for (int i = 0; i < rowCache.Length; i++)
+            {
+                rowCache[i].charId = int.MinValue;
+                rowCache[i].text = null;
+            }
+        }
 
         internal static int getSpaceOccupied()
         {

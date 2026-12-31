@@ -150,13 +150,39 @@ namespace Mod.Background
                 GameScr.info1.addInfo("Đã đổi hình nền: " + Path.GetFileName(orderedPaths[index]), 0);
         }
 
+        private static void DisposeBackground(IBackground bg)
+        {
+            if (bg is IDisposable d)
+            {
+                try { d.Dispose(); }
+                catch (Exception ex) { Debug.LogException(ex); }
+            }
+        }
+
+        internal static void Cleanup()
+        {
+            StopAllBackgroundVideo();
+            foreach (var bg in customBgs.Values)
+                DisposeBackground(bg);
+            customBgs.Clear();
+            orderedPaths.Clear();
+            for (int i = 0; i < presetTextures.Length; i++)
+            {
+                if (presetTextures[i] != null)
+                {
+                    mGraphics.QueueDestroyTexture(presetTextures[i]);
+                    presetTextures[i] = null;
+                }
+            }
+        }
+
         internal static void RemoveCustomAt(int index)
         {
             if (index < 0 || index >= orderedPaths.Count)
                 return;
             string path = orderedPaths[index];
-            if (customBgs.TryGetValue(path, out IBackground bg) && bg is BackgroundVideo vid && vid.isPlaying)
-                vid.Stop();
+            if (customBgs.TryGetValue(path, out IBackground bg))
+                DisposeBackground(bg);
             customBgs.Remove(path);
             orderedPaths.RemoveAt(index);
             overrideScaleMode.Remove(path);
@@ -301,8 +327,8 @@ namespace Mod.Background
                 .addItem(Strings.customBgAddNewBg, new MenuAction(SelectBackgrounds))
                 .addItem(orderedPaths.Count > 0, Strings.customBgRemoveAll, new MenuAction(() =>
                 {
-                    foreach (BackgroundVideo backgroundVideo in customBgs.Values.OfType<BackgroundVideo>())
-                        backgroundVideo.Stop();
+                    foreach (IBackground bg in customBgs.Values)
+                        DisposeBackground(bg);
                     customBgs.Clear();
                     orderedPaths.Clear();
                     bgIndex = 0;
@@ -620,6 +646,8 @@ namespace Mod.Background
             try
             {
                 overrideScaleMode.Clear();
+                foreach (IBackground bg in customBgs.Values)
+                    DisposeBackground(bg);
                 customBgs.Clear();
                 orderedPaths.Clear();
                 if (Utils.TryLoadDataString("custom_bg_override_scale_modes", out string str))

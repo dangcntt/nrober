@@ -46,7 +46,21 @@ namespace Mod.ModMenu
 
         static ModMenuMainActionListener actionListener = new ModMenuMainActionListener();
         static sbyte lastLanguage = -1;
-        static GUIStyle style = new GUIStyle() { font = Resources.Load<Font>($"FontSys/x{mGraphics.zoomLevel}/chelthm") };
+        static GUIStyle _style;
+        static int _styleZoom = -1;
+        static GUIStyle style
+        {
+            get
+            {
+                int zl = Math.Max(1, mGraphics.zoomLevel);
+                if (_style == null || _styleZoom != zl)
+                {
+                    _styleZoom = zl;
+                    _style = new GUIStyle() { font = Resources.Load<Font>($"FontSys/x{zl}/chelthm") };
+                }
+                return _style;
+            }
+        }
 
         //internal static Dictionary<int, string[]> inputModMenuItemValues = new Dictionary<int, string[]>()
         //{
@@ -59,6 +73,8 @@ namespace Mod.ModMenu
         internal static void Initialize()
         {
             if (cmdOpenModMenu != null)
+                return;
+            if (GameScr.imgMenu == null || GameScr.imgMenu.texture == null)
                 return;
             cmdOpenModMenu = new Command("", actionListener, 1, null);
             cmdOpenModMenu.img = new Image();
@@ -235,7 +251,7 @@ namespace Mod.ModMenu
                 {
                     ID = "AutoOxy_Toggle",
                     Title = "Auto Bình Oxy (Map 197)",
-                    Description = "Tự dùng Bình Oxy (#1993) khi Oxy ≤ 25% tại Vực Băng (/aoxy)",
+                    Description = "Tự dùng Bình Oxy (#1898 / #1993) khi Oxy ≤ 25% tại Vực Băng (/aoxy)",
                     GetValueFunc = () => AutoOxy.IsEnabled,
                     SetValueAction = AutoOxy.SetState,
                     RMSName = "auto_oxy_197"

@@ -65,27 +65,35 @@ namespace Mod.AccountManager
                         toggleHidePassword.img.texture = show;
                         break;
                     case CommandType.EditAccount:
+                        if (scrollableMenuAccounts.CurrentItemIndex < 0 || scrollableMenuAccounts.CurrentItemIndex >= accounts.Count)
+                            break;
                         isEditingAccount = true;
                         tfUser.isFocus = false;
                         tfPass.isFocus = false;
-                        tfUser.setText(accounts[scrollableMenuAccounts.CurrentItemIndex].Username);
-                        tfPass.setText(accounts[scrollableMenuAccounts.CurrentItemIndex].Password);
+                        Account editAcc = accounts[scrollableMenuAccounts.CurrentItemIndex];
+                        tfUser.setText(editAcc.Username ?? "");
+                        tfPass.setText(editAcc.Password ?? "");
                         tfPass.setIputType(TField.INPUT_TYPE_PASSWORD);
                         toggleHidePassword.img.texture = show;
-                        Server server = accounts[scrollableMenuAccounts.CurrentItemIndex].Server;
-                        if (server.IsCustomIP())
+                        Server server = editAcc.Server;
+                        if (server == null || server.IsCustomIP())
                         {
                             customServer = server;
                             selectServer.SelectedIndex = selectServer.Items.Count - 1;
                         }
-                        else
+                        else if (server.index >= 0 && server.index < selectServer.Items.Count - 1)
                             selectServer.SelectedIndex = server.index;
+                        else
+                            selectServer.SelectedIndex = 0;
                         break;
                     case CommandType.ConfirmDeleteAccount:
+                        if (scrollableMenuAccounts.CurrentItemIndex < 0 || scrollableMenuAccounts.CurrentItemIndex >= accounts.Count)
+                            break;
                         GameCanvas.startYesNoDlg(Strings.inGameAccountManagerConfirmDeleteAcc, new Command(mResources.YES, gI(), (int)CommandType.DeleteAccount, null), new Command(mResources.NO, 2001));
                         break;
                     case CommandType.DeleteAccount:
-                        accounts.RemoveAt(scrollableMenuAccounts.CurrentItemIndex);
+                        if (scrollableMenuAccounts.CurrentItemIndex >= 0 && scrollableMenuAccounts.CurrentItemIndex < accounts.Count)
+                            accounts.RemoveAt(scrollableMenuAccounts.CurrentItemIndex);
                         if (accounts.Count == 0)
                             selectedAccountIndex = scrollableMenuAccounts.CurrentItemIndex = -1;
                         else if (scrollableMenuAccounts.CurrentItemIndex > accounts.Count - 1)
@@ -99,8 +107,12 @@ namespace Mod.AccountManager
                         SaveDataAccounts();
                         break;
                     case CommandType.SelectAccountToLogin:
+                        if (scrollableMenuAccounts.CurrentItemIndex < 0 || scrollableMenuAccounts.CurrentItemIndex >= accounts.Count)
+                            break;
                         selectedAccountIndex = scrollableMenuAccounts.CurrentItemIndex;
                         SaveDataAccounts();
+                        if (SelectedAccount == null || SelectedAccount.Server == null)
+                            break;
                         SelectedServer = SelectedAccount.Server;
                         Rms.saveRMSString("acc", "acc");
                         Rms.saveRMSString("pass", "pass");
@@ -220,7 +232,7 @@ namespace Mod.AccountManager
                         toggleHidePassword.img.texture = tfPass.inputType == TField.INPUT_TYPE_PASSWORD ? show : hide;
                         break;
                     case CommandType.MoveAccountUp:
-                        if (scrollableMenuAccounts.CurrentItemIndex > 0)
+                        if (scrollableMenuAccounts.CurrentItemIndex > 0 && scrollableMenuAccounts.CurrentItemIndex < accounts.Count)
                         {
                             Account acc = accounts[scrollableMenuAccounts.CurrentItemIndex];
                             accounts.RemoveAt(scrollableMenuAccounts.CurrentItemIndex);
@@ -230,7 +242,7 @@ namespace Mod.AccountManager
                         }
                         break;
                     case CommandType.MoveAccountDown:
-                        if (scrollableMenuAccounts.CurrentItemIndex < accounts.Count - 1)
+                        if (scrollableMenuAccounts.CurrentItemIndex >= 0 && scrollableMenuAccounts.CurrentItemIndex < accounts.Count - 1)
                         {
                             Account acc = accounts[scrollableMenuAccounts.CurrentItemIndex];
                             accounts.RemoveAt(scrollableMenuAccounts.CurrentItemIndex);
@@ -261,33 +273,49 @@ namespace Mod.AccountManager
                             GameCanvas.startOKDlg(Strings.inGameAccountManagerRegexMatchLinesBlank + '!');
                             break;
                         }
-                        Regex linesRegex = new Regex(linesPattern);
                         string accountInfoPattern = tfInputRegexMatchAccountInfoImportAccounts.getText();
                         if (string.IsNullOrWhiteSpace(accountInfoPattern))
                         {
                             GameCanvas.startOKDlg(Strings.inGameAccountManagerRegexMatchAccountInfoBlank + '!');
                             break;
                         }
+                        Regex linesRegex;
+                        Regex accountInfoRegex;
+                        try
+                        {
+                            linesRegex = new Regex(linesPattern);
+                            accountInfoRegex = new Regex(accountInfoPattern);
+                        }
+                        catch
+                        {
+                            GameCanvas.startOKDlg(Strings.invalidValue + '!');
+                            break;
+                        }
+                        int defaultServerIdx = selectServer.SelectedIndex;
+                        if (defaultServerIdx < 0 || defaultServerIdx >= defaultServers.Length)
+                            defaultServerIdx = 0;
+                        int insertAfterIdx = scrollableMenuAccounts.CurrentItemIndex;
                         InfoDlg.showWait();
                         new Thread(() =>
                         {
-                            Regex accountInfoRegex = new Regex(accountInfoPattern);
+                            List<Account> imported = new List<Account>();
                             int countAccountAdded = 0;
                             int countAccountMissed = 0;
-                            while (true)
+                            while (!string.IsNullOrWhiteSpace(data))
                             {
                                 Match lineMatch = linesRegex.Match(data);
-                                Match accountInfoMatch;
-                                if (lineMatch == Match.Empty && string.IsNullOrWhiteSpace(data))
-                                    break;
-                                if (lineMatch == Match.Empty)
-                                    accountInfoMatch = accountInfoRegex.Match(data);
-                                else
-                                    accountInfoMatch = accountInfoRegex.Match(lineMatch.Groups[1].Value);
-                                if (accountInfoMatch == Match.Empty)
+                                Match accountInfoMatch = lineMatch.Success
+                                    ? accountInfoRegex.Match(lineMatch.Groups.Count > 1 ? lineMatch.Groups[1].Value : lineMatch.Value)
+                                    : accountInfoRegex.Match(data);
+                                int advance = lineMatch.Success
+                                    ? (lineMatch.Index + lineMatch.Length)
+                                    : (accountInfoMatch.Success ? (accountInfoMatch.Index + accountInfoMatch.Length) : 0);
+                                if (!accountInfoMatch.Success)
                                 {
                                     countAccountMissed++;
-                                    data = data.Substring(lineMatch.Index + lineMatch.Length);
+                                    if (advance <= 0)
+                                        break;
+                                    data = data.Substring(advance);
                                     continue;
                                 }
                                 try
@@ -306,32 +334,40 @@ namespace Mod.AccountManager
                                     }
                                     catch
                                     {
-                                        account.Server = defaultServers[selectServer.SelectedIndex];
+                                        account.Server = defaultServers[defaultServerIdx];
                                     }
-                                    if (scrollableMenuAccounts.CurrentItemIndex == -1)
-                                        accounts.Add(account);
-                                    else
-                                        accounts.Insert(scrollableMenuAccounts.CurrentItemIndex + 1, account);
-                                    if (lineMatch == Match.Empty)
-                                        data = data.Substring(accountInfoMatch.Index + accountInfoMatch.Length);
-                                    else
-                                        data = data.Substring(lineMatch.Index + lineMatch.Length);
+                                    imported.Add(account);
                                     countAccountAdded++;
                                 }
                                 catch
                                 {
                                     countAccountMissed++;
-                                    data = data.Substring(lineMatch.Index + lineMatch.Length);
-                                    continue;
                                 }
+                                if (advance <= 0)
+                                    break;
+                                data = data.Substring(advance);
                             }
-                            InfoDlg.hide();
-                            GameCanvas.startOKDlg(string.Format(Strings.inGameAccountManagerImportAccountsResult, countAccountAdded, countAccountAdded * 100f / (countAccountAdded + countAccountMissed), countAccountMissed, countAccountMissed * 100f / (countAccountAdded + countAccountMissed)) + '!');
-                            GetInputAccountArea(out int x, out int y, out int width, out int height, true);
-                            selectServer.X = x + 10;
-                            selectServer.Y = tfCustomServerPort.y = y + 15 + ITEM_HEIGHT + 15 + ITEM_HEIGHT + 15;
-                            selectServer.Width = width - 20;
-                            isImportingAccounts = false;
+                            int total = countAccountAdded + countAccountMissed;
+                            float addedPct = total > 0 ? countAccountAdded * 100f / total : 0f;
+                            float missedPct = total > 0 ? countAccountMissed * 100f / total : 0f;
+                            Mod.ModHelper.MainThreadDispatcher.Dispatch(() =>
+                            {
+                                if (imported.Count > 0)
+                                {
+                                    if (insertAfterIdx < 0 || insertAfterIdx >= accounts.Count)
+                                        accounts.AddRange(imported);
+                                    else
+                                        accounts.InsertRange(insertAfterIdx + 1, imported);
+                                    SaveDataAccounts();
+                                }
+                                InfoDlg.hide();
+                                GameCanvas.startOKDlg(string.Format(Strings.inGameAccountManagerImportAccountsResult, countAccountAdded, addedPct, countAccountMissed, missedPct) + '!');
+                                GetInputAccountArea(out int x, out int y, out int width, out int height, true);
+                                selectServer.X = x + 10;
+                                selectServer.Y = tfCustomServerPort.y = y + 15 + ITEM_HEIGHT + 15 + ITEM_HEIGHT + 15;
+                                selectServer.Width = width - 20;
+                                isImportingAccounts = false;
+                            });
                         })
                         { IsBackground = true }.Start();
                         break;
@@ -359,6 +395,7 @@ namespace Mod.AccountManager
         static Texture2D down = Resources.Load<Texture2D>("InGameAccountManager/img/" + nameof(down));
         static Texture2D help = Resources.Load<Texture2D>("InGameAccountManager/img/" + nameof(help));
         static Dictionary<int, Texture2D> icons = new Dictionary<int, Texture2D>();
+        static HashSet<int> missingIcons = new HashSet<int>();
 
         static Command closeAccountManager = new Command("", ActionListener.gI(), (int)CommandType.CloseAccountManager, null)
         {
@@ -391,7 +428,7 @@ namespace Mod.AccountManager
 
         static ComboBox selectServer;
 
-        internal static Account SelectedAccount => selectedAccountIndex == -1 ? null : accounts[selectedAccountIndex];
+        internal static Account SelectedAccount => (selectedAccountIndex < 0 || selectedAccountIndex >= accounts.Count) ? null : accounts[selectedAccountIndex];
         static List<Account> accounts = new List<Account>();
         static ScrollableMenuItems<Account> scrollableMenuAccounts;
 
@@ -461,6 +498,7 @@ namespace Mod.AccountManager
         public override void switchToMe()
         {
             isSwitchedToMe = true;
+            missingIcons.Clear();
             if (defaultServers == null)
             {
                 defaultServers = new Server[ServerListScreen.nameServer.Length];
@@ -671,14 +709,14 @@ namespace Mod.AccountManager
                 accounts = JsonConvert.DeserializeObject<List<Account>>(jsonData) ?? new List<Account>();
             if (Utils.TryLoadDataLong("account_manager_selected_account_index", out long value))
                 selectedAccountIndex = (int)value;
-            if (selectedAccountIndex >= accounts.Count)
+            if (selectedAccountIndex < -1 || selectedAccountIndex >= accounts.Count)
                 selectedAccountIndex = -1;
-            if (selectedAccountIndex != -1 && !SelectedAccount.Server.IsCustomIP())
+            if (SelectedAccount != null && SelectedAccount.Server != null && !SelectedAccount.Server.IsCustomIP())
             {
                 ServerListScreen.ipSelect = SelectedAccount.Server.index;
                 Rms.saveRMSInt("svselect", SelectedAccount.Server.index);
             }
-            if (selectedAccountIndex != -1)
+            if (SelectedAccount != null && SelectedAccount.Server != null)
                 SelectedServer = SelectedAccount.Server;
         }
 
@@ -722,10 +760,35 @@ namespace Mod.AccountManager
             return "";
         }
 
+        static readonly object saveLock = new object();
+
         static void SaveDataAccounts()
         {
-            Utils.SaveData("account_manager_accounts", JsonConvert.SerializeObject(accounts));
-            Utils.SaveData("account_manager_selected_account_index", selectedAccountIndex);
+            lock (saveLock)
+            {
+                try
+                {
+                    string json = JsonConvert.SerializeObject(accounts);
+                    string dir = Utils.dataPath;
+                    if (!System.IO.Directory.Exists(dir))
+                        System.IO.Directory.CreateDirectory(dir);
+                    string target = System.IO.Path.Combine(dir, "account_manager_accounts");
+                    string tmp = target + ".tmp";
+                    System.IO.File.WriteAllBytes(tmp, System.Text.Encoding.UTF8.GetBytes(json));
+                    if (System.IO.File.Exists(target))
+                        System.IO.File.Delete(target);
+                    System.IO.File.Move(tmp, target);
+                }
+                catch
+                {
+                    try
+                    {
+                        Utils.SaveData("account_manager_accounts", JsonConvert.SerializeObject(accounts));
+                    }
+                    catch { }
+                }
+                Utils.SaveData("account_manager_selected_account_index", selectedAccountIndex);
+            }
         }
 
         internal static void AddUserAoToAccountManager()
@@ -807,7 +870,7 @@ namespace Mod.AccountManager
             g.setClip(currentAccountInfoX, y, WIDTH_ACCOUNT_INFO, height);
             EnsureSmallImage(account.Info.Icon);
             int offsetXAccountMainInfo = currentAccountInfoX;
-            Texture2D icon = icons[account.Info.Icon];
+            icons.TryGetValue(account.Info.Icon, out Texture2D icon);
             if (icon != null)
             {
                 float iconWidth = ACCOUNT_HEIGHT * icon.width / (float)icon.height;
@@ -816,7 +879,7 @@ namespace Mod.AccountManager
                 if (account.PetInfo != null)
                 {
                     EnsureSmallImage(account.PetInfo.Icon);
-                    Texture2D petIcon = icons[account.PetInfo.Icon];
+                    icons.TryGetValue(account.PetInfo.Icon, out Texture2D petIcon);
                     if (petIcon != null)
                     {
                         float petIconWidth = ACCOUNT_HEIGHT / 2f * petIcon.width / petIcon.height;
@@ -1268,7 +1331,7 @@ namespace Mod.AccountManager
         {
             Account account = accounts[i];
             EnsureSmallImage(account.Info.Icon);
-            Texture2D icon = icons[account.Info.Icon];
+            icons.TryGetValue(account.Info.Icon, out Texture2D icon);
             if (icon != null)
             {
                 float iconWidth = (height - 2) * icon.width / (float)icon.height;
@@ -1279,7 +1342,7 @@ namespace Mod.AccountManager
             if (account.PetInfo != null)
             {
                 EnsureSmallImage(account.PetInfo.Icon);
-                Texture2D petIcon = icons[account.PetInfo.Icon];
+                icons.TryGetValue(account.PetInfo.Icon, out Texture2D petIcon);
                 if (petIcon != null)
                 {
                     float iconWidth = height / 2f * petIcon.width / petIcon.height;
@@ -1310,30 +1373,34 @@ namespace Mod.AccountManager
 
         static void EnsureSmallImage(int id)
         {
-            Texture2D texture = null;
-            if (!icons.ContainsKey(id) || icons[id] == null)
+            if (id < 0)
+                return;
+            if (icons.TryGetValue(id, out Texture2D existing) && existing != null)
+                return;
+            if (missingIcons.Contains(id))
+                return;
+            Texture2D texture = Resources.Load($"{Main.res}/x{mGraphics.zoomLevel}/SmallImage/Small{id}") as Texture2D;
+            if (texture == null)
             {
-                texture = Resources.Load($"{Main.res}/x{mGraphics.zoomLevel}/SmallImage/Small{id}") as Texture2D;
-                if (texture == null)
+                sbyte[] data = Rms.loadRMS(mGraphics.zoomLevel + "Small" + id);
+                if (data != null)
                 {
-                    sbyte[] data = Rms.loadRMS(mGraphics.zoomLevel + "Small" + id);
-                    if (data != null)
-                    {
-                        texture = new Texture2D(1, 1);
-                        texture.LoadImage(ArrayCast.cast(data));
-                    }
-                }
-                if (texture != null)
-                {
-                    texture.filterMode = FilterMode.Bilinear;
-                    texture.wrapMode = TextureWrapMode.Clamp;
-                    texture.anisoLevel = 1;
+                    texture = new Texture2D(1, 1);
+                    texture.LoadImage(ArrayCast.cast(data));
                 }
             }
-            if (!icons.ContainsKey(id))
-                icons.Add(id, texture);
-            else if (icons[id] == null)
+            if (texture != null)
+            {
+                texture.filterMode = FilterMode.Bilinear;
+                texture.wrapMode = TextureWrapMode.Clamp;
+                texture.anisoLevel = 1;
                 icons[id] = texture;
+            }
+            else
+            {
+                icons[id] = null;
+                missingIcons.Add(id);
+            }
         }
 
         static Texture2D GetOverlay(sbyte gender)
@@ -1353,7 +1420,7 @@ namespace Mod.AccountManager
 
         static void GetAccountsArea(out int x, out int y, out int width, out int height, bool withoutTitle)
         {
-            x = X_LIST_ACCOUNTS;
+            x = GameCanvas.w >= 480 ? X_LIST_ACCOUNTS : Mathf.Clamp(GameCanvas.w / 20, 10, X_LIST_ACCOUNTS);
             y = Y_LIST_ACCOUNTS;
             width = GameCanvas.w - x * 2;
             height = GameCanvas.h - y * 2;
@@ -1365,6 +1432,8 @@ namespace Mod.AccountManager
             int currentAccountInfoWidth = GameCanvas.w - currentAccountInfoX;
             if (currentAccountInfoWidth > 0)
                 width -= currentAccountInfoWidth - 20;
+            if (width < 120)
+                width = Math.Max(80, Math.Min(120, GameCanvas.w - x * 2));
         }
 
         static void GetInputAccountArea(out int x, out int y, out int width, out int height, bool withoutTitle)

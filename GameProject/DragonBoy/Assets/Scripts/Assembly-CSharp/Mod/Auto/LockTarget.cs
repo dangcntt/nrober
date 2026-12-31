@@ -54,6 +54,11 @@ namespace Mod.Auto
         {
             if (!IsLocked)
                 return;
+            if (Session_ME.gI() == null || !Session_ME.gI().isConnected())
+            {
+                Unlock(null);
+                return;
+            }
             if (GameCanvas.currentScreen != GameScr.gI() || Char.isLoadingMap)
                 return;
             if (TileMap.mapID != lockedMapId)

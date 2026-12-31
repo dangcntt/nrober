@@ -4228,7 +4228,7 @@ public class GameScr : mScreen, IChatable
 		}
 		if (GameCanvas.gameTick % 100 == 0 && TileMap.mapID == 137)
 			shock_scr = 30;
-		if (isAutoPlay && GameCanvas.gameTick % 20 == 0)
+		if (isAutoPlay && !Mod.PickMob.Pk9rPickMob.IsTanSat && GameCanvas.gameTick % 20 == 0)
 			autoPlay();
 		updateXoSo();
 		mSystem.checkAdComlete();

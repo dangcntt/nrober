@@ -93,8 +93,52 @@ public class BgItem
 		return (byteLength % 127) == expected;
 	}
 
+	private static readonly System.Collections.Generic.Dictionary<int, string> idKeyCache = new System.Collections.Generic.Dictionary<int, string>(128);
+	private static readonly System.Collections.Generic.Dictionary<int, string> blendKeyCache = new System.Collections.Generic.Dictionary<int, string>(128);
+	private const int MAX_CACHED_BG_ITEMS = 256;
+
+	private static string GetIdKey(int id)
+	{
+		if (!idKeyCache.TryGetValue(id, out string k))
+		{
+			k = id.ToString();
+			idKeyCache[id] = k;
+		}
+		return k;
+	}
+
+	private static string GetBlendKey(int id, int layer)
+	{
+		int packed = (id << 4) | (layer & 0xF);
+		if (!blendKeyCache.TryGetValue(packed, out string k))
+		{
+			k = id + "blend" + layer;
+			blendKeyCache[packed] = k;
+		}
+		return k;
+	}
+
 	public static void clearHashTable()
 	{
+		if (imgNew == null || imgNew.size() <= MAX_CACHED_BG_ITEMS)
+			return;
+		try
+		{
+			var enumerator = imgNew.h.Values.GetEnumerator();
+			while (enumerator.MoveNext())
+			{
+				Image img = enumerator.Current as Image;
+				if (img != null)
+					mGraphics.QueueDestroyImage(img);
+			}
+			imgNew.clear();
+		}
+		catch
+		{
+			imgNew.clear();
+		}
+		if (idKeyCache.Count > 512) idKeyCache.Clear();
+		if (blendKeyCache.Count > 512) blendKeyCache.Clear();
 	}
 
 	public static bool isExistKeyNews(string keyNew)
@@ -143,19 +187,22 @@ public class BgItem
 
 	public void changeColor()
 	{
-		if (isNotBlend() || layer == 2 || layer == 4 || imgNew.containsKey(idImage + "blend" + layer))
+		if (isNotBlend() || layer == 2 || layer == 4)
 			return;
-		Image image = (Image)imgNew.get(idImage + string.Empty);
+		string bKey = GetBlendKey(idImage, layer);
+		if (imgNew.containsKey(bKey))
+			return;
+		Image image = (Image)imgNew.get(GetIdKey(idImage));
 		if (image != null && image.getRealImageWidth() > 4)
 		{
 			sbyte[] array = Rms.loadRMS("x" + mGraphics.zoomLevel + "blend" + idImage + "layer" + layer);
 			if (array == null)
 			{
-				imgNew.put(idImage + "blend" + layer, BgItemMn.blendImage(image, layer, idImage));
+				imgNew.put(bKey, BgItemMn.blendImage(image, layer, idImage));
 				return;
 			}
 			Image v = Image.createImage(array, 0, array.Length);
-			imgNew.put(idImage + "blend" + layer, v);
+			imgNew.put(bKey, v);
 		}
 	}
 
@@ -165,8 +212,9 @@ public class BgItem
 			return;
 		int cmx = GameScr.cmx;
 		int cmy = GameScr.cmy;
-		Image image = null;
-		image = ((layer == 2 || layer == 4) ? ((Image)imgNew.get(idImage + string.Empty)) : (isNotBlend() ? ((Image)imgNew.get(idImage + string.Empty)) : ((Image)imgNew.get(idImage + "blend" + layer))));
+		Image image = ((layer == 2 || layer == 4 || isNotBlend())
+			? ((Image)imgNew.get(GetIdKey(idImage)))
+			: ((Image)imgNew.get(GetBlendKey(idImage, layer))));
 		if (image == null || idImage == 96)
 			return;
 		if (layer == 4)

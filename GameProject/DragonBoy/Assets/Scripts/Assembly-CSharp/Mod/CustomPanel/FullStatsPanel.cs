@@ -598,6 +598,10 @@ namespace Mod.CustomPanel
             return val.ToString();
         }
 
+        private static readonly StatTotals cachedTotals = new StatTotals();
+        private static readonly HashSet<string> cachedSetOnItem = new HashSet<string>();
+        private static readonly List<string> cachedSpecials = new List<string>(16);
+
         private sealed class StatTotals
         {
             public long hpAdd, mpAdd, dameAdd, defAdd, hpHoiAdd, mpHoiAdd;
@@ -611,6 +615,21 @@ namespace Mod.CustomPanel
             public int godCount, dhdCount, plus10Count, worldCupCount;
             public readonly Dictionary<string, int> setCounts = new Dictionary<string, int>();
             public readonly Dictionary<string, string> setDescs = new Dictionary<string, string>();
+
+            public void Reset()
+            {
+                hpAdd = mpAdd = dameAdd = defAdd = hpHoiAdd = mpHoiAdd = 0L;
+                tlSd = tlSdcm = tlMob = tlSpeed = tlXgc = tlXgcc = tlChinhXac = xChuong = 0;
+                tlHp = tlMp = tlDef = tlHutHp = tlHutMp = tlHutHpMob = tlHutXq = 0;
+                tlPst = tlNe = tlHoiHp = tlHoiMp = voHieuChuong = tlHpGiamODo = 0;
+                tlGold = tlTnsm = tlTnsmPet = 0;
+                tlSexyDame = mpHoiCute = hoiDongDoi = tlBom = 0;
+                khangLanh = khangTdhs = voHinh = tanHinh = teleport = lamCham = hoaDa = doSpl = subSd = false;
+                tinhAn = nguyetAn = nhatAn = ltdb = 0;
+                godCount = dhdCount = plus10Count = worldCupCount = 0;
+                setCounts.Clear();
+                setDescs.Clear();
+            }
         }
 
         private static string GetSetFamilyName(int optionId)
@@ -686,7 +705,12 @@ namespace Mod.CustomPanel
 
             bool countedDhd = false;
             bool countedPlus10 = false;
-            HashSet<string> countedSetOnItem = isBodySlot0To4 ? new HashSet<string>() : null;
+            HashSet<string> countedSetOnItem = null;
+            if (isBodySlot0To4)
+            {
+                cachedSetOnItem.Clear();
+                countedSetOnItem = cachedSetOnItem;
+            }
 
             for (int j = 0; j < it.itemOption.Length; j++)
             {
@@ -827,7 +851,8 @@ namespace Mod.CustomPanel
             lines.Clear();
             rowStyles.Clear();
 
-            StatTotals st = new StatTotals();
+            StatTotals st = cachedTotals;
+            st.Reset();
             if (me.arrItemBody != null)
             {
                 for (int i = 0; i < me.arrItemBody.Length; i++)
@@ -901,7 +926,8 @@ namespace Mod.CustomPanel
 
             // 6. Special passives
             Add("— HIỆU ỨNG ĐẶC BIỆT —", RowStyle.Header);
-            List<string> specials = new List<string>(8);
+            List<string> specials = cachedSpecials;
+            specials.Clear();
             if (st.khangLanh) specials.Add("Kháng lạnh");
             if (st.khangTdhs) specials.Add("Kháng TDHS");
             if (st.voHinh) specials.Add("Vô hình");

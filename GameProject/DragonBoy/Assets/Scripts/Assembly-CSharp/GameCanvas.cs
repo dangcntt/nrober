@@ -1354,7 +1354,10 @@ public class GameCanvas : IActionListener
 				{
 					if (imgBG != null && colorTop != null && colorBotton != null && yb != null && bgH != null && colorBotton.Length >= 4 && colorTop.Length >= 4 && yb.Length >= 4 && bgH.Length >= 4)
 					{
-						fillRect(g, colorBotton[3], 0, yb[3] + bgH[3], GameScr.gW, yb[2] + bgH[2], 6);
+						int skyFillY = yb[3] + bgH[3];
+						int skyFillH = System.Math.Max(GameScr.gH - skyFillY + 120, yb[2] + bgH[2]);
+						if (skyFillH > 0)
+							fillRect(g, colorBotton[3], 0, skyFillY, GameScr.gW, skyFillH, 6);
 						paintBackgroundtLayer(g, 4, 6, colorTop[3], colorBotton[3]);
 						drawSun1(g);
 						paintBackgroundtLayer(g, 3, 4, -1, colorBotton[2]);
@@ -1382,7 +1385,8 @@ public class GameCanvas : IActionListener
 				}
 			}
 			g.setColor(5084791);
-			g.fillRect(0, (GameScr.cmy >> 3) + h / 2 - 50 + mGraphics.getImageHeight(tam), gW, h);
+			int tamH = (tam != null) ? mGraphics.getImageHeight(tam) : 0;
+			g.fillRect(0, (GameScr.cmy >> 3) + h / 2 - 50 + tamH, gW, h);
 		}
 		catch (Exception)
 		{
@@ -1648,6 +1652,7 @@ public class GameCanvas : IActionListener
 				nBg = 4;
 				break;
 			}
+			Image reusedSkyLayer3 = null;
 			if (typeBG >= 0 && typeBG <= 16 && typeBg >= 0 && typeBg < StaticObj.SKYCOLOR.Length)
 				skyColor = StaticObj.SKYCOLOR[typeBg];
 			else
@@ -1671,7 +1676,10 @@ public class GameCanvas : IActionListener
 						}
 						else
 							skyColor = StaticObj.SKYCOLOR[StaticObj.SKYCOLOR.Length - 1];
-						mGraphics.QueueDestroyImage(image);
+						if (!lowGraphic && TileMap.bgType != 100 && nBg > 3)
+							reusedSkyLayer3 = image;
+						else
+							mGraphics.QueueDestroyImage(image);
 					}
 					else
 						skyColor = StaticObj.SKYCOLOR[StaticObj.SKYCOLOR.Length - 1];
@@ -1744,12 +1752,20 @@ public class GameCanvas : IActionListener
 			{
 				for (int k = 0; k < nBg; k++)
 				{
-					string path2 = "/bg/b" + typeBg + k + ".png";
-					if (TileMap.bgType != 0)
-						path2 = "/bg/b" + typeBg + k + "-" + TileMap.bgType + ".png";
-					imgBG[k] = loadImageRMS(path2);
-					if (imgBG[k] == null && TileMap.bgType != 0)
-						imgBG[k] = loadImageRMS("/bg/b" + typeBg + k + ".png");
+					if (k == 3 && reusedSkyLayer3 != null)
+					{
+						imgBG[k] = reusedSkyLayer3;
+						reusedSkyLayer3 = null;
+					}
+					else
+					{
+						string path2 = "/bg/b" + typeBg + k + ".png";
+						if (TileMap.bgType != 0)
+							path2 = "/bg/b" + typeBg + k + "-" + TileMap.bgType + ".png";
+						imgBG[k] = loadImageRMS(path2);
+						if (imgBG[k] == null && TileMap.bgType != 0)
+							imgBG[k] = loadImageRMS("/bg/b" + typeBg + k + ".png");
+					}
 					if (imgBG[k] == null && nBg > 1)
 					{
 						imgBG[k] = loadImageRMS("/bg/b" + typeBg + "0.png");

@@ -8,6 +8,7 @@ namespace Mod.ModHelper
     public class MainThreadDispatcher
     {
         private static readonly Queue<Action> Queue = new Queue<Action>();
+        private static readonly object QueueLock = new object();
 
         /// <summary>
         /// Thực hiện các hành động trong Thread chính của game tránh xung đột
@@ -15,14 +16,35 @@ namespace Mod.ModHelper
         /// <param name="action"></param>
         public static void Dispatch(Action action)
         {
-            Queue.Enqueue(action);
+            if (action == null)
+                return;
+            lock (QueueLock)
+            {
+                Queue.Enqueue(action);
+            }
         }
 
         public static void update()
         {
-            while (Queue.Count > 0)
+            while (true)
             {
-                Queue.Dequeue().Invoke();
+                Action next = null;
+                lock (QueueLock)
+                {
+                    if (Queue.Count == 0)
+                        break;
+                    next = Queue.Dequeue();
+                }
+                if (next == null)
+                    continue;
+                try
+                {
+                    next.Invoke();
+                }
+                catch (Exception ex)
+                {
+                    UnityEngine.Debug.LogException(ex);
+                }
             }
         }
     }

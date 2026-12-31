@@ -59,10 +59,30 @@ namespace Mod.Auto
         private static int stepIndex;
         private static int statusLevel; // 0=watch, 1=combat, 2=hold-ks, 3=lethal-burst, 4=shield
         private static string statusText = "";
+        private static string cachedStatusText = "";
+        private static int cachedStatusWidth;
+        private static int cachedStatusZoom = -1;
+        private static KeyCode[] cachedBindableKeys;
 
         private static readonly MyVector emptyMobVec = new MyVector();
         private static readonly MyVector emptyCharVec = new MyVector();
         private static readonly MyVector targetCharVec = new MyVector();
+
+        private static KeyCode[] GetBindableKeys()
+        {
+            if (cachedBindableKeys != null)
+                return cachedBindableKeys;
+            Array all = Enum.GetValues(typeof(KeyCode));
+            List<KeyCode> list = new List<KeyCode>(64);
+            for (int i = 0; i < all.Length; i++)
+            {
+                KeyCode kc = (KeyCode)all.GetValue(i);
+                if (IsBindableKey(kc))
+                    list.Add(kc);
+            }
+            cachedBindableKeys = list.ToArray();
+            return cachedBindableKeys;
+        }
 
         internal static void EnsurePrefsLoaded()
         {
@@ -339,9 +359,11 @@ namespace Mod.Auto
                     CancelKeyBind();
                     return;
                 }
-                foreach (KeyCode kc in Enum.GetValues(typeof(KeyCode)))
+                KeyCode[] keys = GetBindableKeys();
+                for (int i = 0; i < keys.Length; i++)
                 {
-                    if (IsBindableKey(kc) && Input.GetKeyDown(kc))
+                    KeyCode kc = keys[i];
+                    if (Input.GetKeyDown(kc))
                     {
                         SetHotkey(kc);
                         return;
@@ -465,7 +487,7 @@ namespace Mod.Auto
                 if ((seenMask & bit) != 0u) continue;
                 Skill s = FindSkillById(me, id);
                 if (s == null || s.template == null || (s.template.maxPoint > 0 && s.point <= 0)) continue;
-                if (!IsAttackSkill(id)) continue;
+                if (!IsAttackSkill(id) && !IsNewSkill(id)) continue;
                 seenMask |= bit;
                 long raw = AutoKsBoss.EstimateRawSkillDamage(me, s);
                 if (nextCrit && me.cCriticalFull < 100)
@@ -486,6 +508,14 @@ namespace Mod.Auto
             EnsurePrefsLoaded();
             if (!IsRunning)
                 return;
+            if (Session_ME.gI() == null || !Session_ME.gI().isConnected())
+            {
+                ResetBossTracking();
+                loadedSeqCharId = int.MinValue;
+                statusLevel = 0;
+                statusText = "";
+                return;
+            }
             if (!(GameCanvas.currentScreen is GameScr) || Char.isLoadingMap || Char.ischangingMap)
                 return;
 
@@ -527,7 +557,18 @@ namespace Mod.Auto
             }
 
             // Live calibration of armor, per-hit cap, progressive HP cap, and HP drain velocity
-            if (lastBossHp > boss.cHP && boss.cHP > 0)
+            if (lastBossHp > 0 && boss.cHP > lastBossHp + (boss.cHPFull > 0 ? boss.cHPFull / 5 : 10000))
+            {
+                // Boss healed significantly (phase change) — reset live calibration & drain velocity
+                calibratedDef = -1L;
+                calibratedHitCap = -1L;
+                isProgressiveCap = false;
+                lastHitAtMs = 0L;
+                hpDrainPerSec = 0.0;
+                hpSampleMs = now;
+                hpSampleVal = boss.cHP;
+            }
+            else if (lastBossHp > boss.cHP && boss.cHP > 0)
             {
                 long hpDrop = (long)lastBossHp - boss.cHP;
                 lastHpDropMs = now;
@@ -656,7 +697,7 @@ namespace Mod.Auto
                 for (int i = 0; i < ComboSkillIds.Count; i++)
                 {
                     sbyte sid = ComboSkillIds[i];
-                    if (sid != 13 && sid != 21 && sid != 6) continue;
+                    if (sid != 13 && sid != 21 && sid != 6 && sid != 19) continue;
                     if ((sid == 13 && me.isMonkey != 0) || (sid == 19 && me.protectEff)) continue;
                     Skill buff = FindSkillById(me, sid);
                     if (buff != null && IsSkillReady(me, buff, now))
@@ -690,6 +731,9 @@ namespace Mod.Auto
                 if (s == null || s.template == null)
                     continue;
                 if (s.template.maxPoint > 0 && s.point <= 0)
+                    continue;
+                // H13: never fire 3-packet charge/self-destruct skills via single packet
+                if (s.template.id == 10 || s.template.id == 11 || s.template.id == 14)
                     continue;
                 if (s.template.id == 9 && me.cHP <= me.cHPFull / 10)
                     continue;
@@ -759,7 +803,7 @@ namespace Mod.Auto
             for (int i = 0; i < ComboSkillIds.Count; i++)
             {
                 sbyte sid = ComboSkillIds[i];
-                if (sid < 0 || sid >= 32 || !IsAttackSkill(sid)) continue;
+                if (sid < 0 || sid >= 32 || (!IsAttackSkill(sid) && !IsNewSkill(sid))) continue;
                 Skill s = FindSkillById(me, sid);
                 if (s == null || s.template == null || (s.template.maxPoint > 0 && s.point <= 0)) continue;
                 uint bit = 1u << sid;
@@ -895,7 +939,13 @@ namespace Mod.Auto
         {
             if ((!IsRunning && !IsWaitingForKeyBind) || string.IsNullOrEmpty(statusText))
                 return;
-            int w = mFont.tahoma_7_yellow.getWidth(statusText) + 16;
+            if (cachedStatusText != statusText || cachedStatusZoom != mGraphics.zoomLevel)
+            {
+                cachedStatusText = statusText;
+                cachedStatusZoom = mGraphics.zoomLevel;
+                cachedStatusWidth = mFont.tahoma_7_yellow.getWidth(statusText) + 16;
+            }
+            int w = cachedStatusWidth;
             int x = (GameCanvas.w - w) / 2;
             int y = GameCanvas.h - 74;
             g.setColor(0x0B1220, 0.88f);
@@ -980,7 +1030,7 @@ namespace Mod.Auto
             id == 6 || id == 8 || id == 12 || id == 13 || id == 19 || id == 21;
 
         private static bool IsAttackSkill(sbyte id) =>
-            id == 0 || id == 1 || id == 2 || id == 3 || id == 4 || id == 5 || id == 9 || id == 10 || id == 11 || id == 17 || id == 20;
+            id == 0 || id == 1 || id == 2 || id == 3 || id == 4 || id == 5 || id == 9 || id == 17 || id == 20;
 
         private static bool IsMeleeSkill(sbyte id) =>
             id == 0 || id == 2 || id == 4 || id == 9 || id == 17;

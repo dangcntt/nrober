@@ -40,6 +40,11 @@ namespace Mod.Auto
         static long lastTimeCheckMagicTree;
         static KeyValuePair<int, int> mapZoneGoBack = new KeyValuePair<int, int>();
         static long delayCheckPet;
+        static int lastMapId = int.MinValue;
+        private static readonly MyVector reusableMobVec = new MyVector();
+        private static readonly MyVector reusableCharVec = new MyVector();
+        private static readonly MyVector reusableEmptyMobVec = new MyVector();
+        private static readonly MyVector reusableEmptyCharVec = new MyVector();
 
         internal static bool isFirstTimeCheckPet = true;
         static bool isTTNL;
@@ -52,8 +57,36 @@ namespace Mod.Auto
 
         internal static void SetAttackState(int value) => ModeAttackWhenNeeded = (AutoTrainPetAttackMode)value;
 
+        static bool IsTick(int baseTicks)
+        {
+            int interval = System.Math.Max(1, Mathf.RoundToInt(baseTicks * Time.timeScale));
+            return GameCanvas.gameTick % interval == 0;
+        }
+
         internal static void Update()
         {
+            bool connected = Session_ME.gI() != null && Session_ME.gI().isConnected();
+            if (!connected)
+            {
+                isPicking = false;
+                isAssignedLastX = false;
+                isAssignedLastXPet = false;
+                isMyPetDied = false;
+                isFirstTimeCheckPet = true;
+                isTTNL = false;
+                saoMayLuoiThe = false;
+                lastMapId = int.MinValue;
+                return;
+            }
+            if (lastMapId != int.MinValue && TileMap.mapID != lastMapId)
+            {
+                isPicking = false;
+                isAssignedLastX = false;
+                isAssignedLastXPet = false;
+                isMyPetDied = false;
+                isTTNL = false;
+            }
+            lastMapId = TileMap.mapID;
             if (Mode == AutoTrainPetMode.Disabled || Char.myCharz() == null || Char.myPetz() == null || Char.isLoadingMap || Time.timeScale <= 0f)
                 return;
             if (isFirstTimeCheckPet)
@@ -63,7 +96,7 @@ namespace Mod.Auto
             }
             if (mSystem.currentTimeMillis() - delayCheckPet < 3000)
                 return;
-            if (GameCanvas.gameTick % (30 * Time.timeScale) != 0 || XmapController.gI.IsActing)
+            if (!IsTick(30) || XmapController.gI.IsActing)
                 return;
             AutoPick();
             if (Char.myPetz().cStamina < 5 && GameScr.hpPotion > 0 && !(Char.myPetz().cHP <= 0 || Char.myPetz().isDie)) GameScr.gI().doUseHP();
@@ -80,7 +113,7 @@ namespace Mod.Auto
                     mapZoneGoBack = new KeyValuePair<int, int>(TileMap.mapID, TileMap.zoneID);
                 }
             }
-            if (isGoHomeGetMorePean && !isMagicTreeOutOfPean && GameCanvas.gameTick % (60 * Time.timeScale) == 0)
+            if (isGoHomeGetMorePean && !isMagicTreeOutOfPean && IsTick(60))
             {
                 if (TileMap.mapID != Char.myCharz().cgender + 21)
                 {
@@ -117,7 +150,7 @@ namespace Mod.Auto
                         if (Char.myCharz().cx == lastX)
                             isGoHomeGetMorePean = false;
                     }
-                    else if (GameCanvas.gameTick % (120 * Time.timeScale) == 0)
+                    else if (IsTick(120))
                         Service.gI().requestChangeZone(mapZoneGoBack.Value, 0);
                 }
             }
@@ -130,7 +163,8 @@ namespace Mod.Auto
                 isAssignedLastXPet = false;
                 Utils.TeleportMyChar(lastXPet);
             }
-            if (mSystem.currentTimeMillis() - lastTimePetFollow > 600000 || GameScr.findCharInMap(-Char.myCharz().charID) != null && Utils.Distance(Char.myCharz(), GameScr.findCharInMap(-Char.myCharz().charID)) > 400)
+            Char petInMap = GameScr.findCharInMap(-Char.myCharz().charID);
+            if (mSystem.currentTimeMillis() - lastTimePetFollow > 600000 || (petInMap != null && Utils.Distance(Char.myCharz(), petInMap) > 400))
             {
                 lastTimePetFollow = mSystem.currentTimeMillis();
                 Service.gI().petStatus(0);
@@ -161,12 +195,14 @@ namespace Mod.Auto
                     //up đệ kaioken
                     if (Char.myPetz().petStatus != 2)
                         Service.gI().petStatus(2);    //tấn công
-                    if (GameCanvas.gameTick % (60 * Time.timeScale) == 0)
+                    int halfInterval = System.Math.Max(1, Mathf.RoundToInt(30f * Time.timeScale));
+                    int fullInterval = System.Math.Max(2, halfInterval * 2);
+                    if (GameCanvas.gameTick % fullInterval == 0)
                     {
                         Char.myCharz().cy--;
                         Service.gI().charMove();
                     }
-                    if (GameCanvas.gameTick % (60 * Time.timeScale) == 30 * Time.timeScale)
+                    else if (GameCanvas.gameTick % fullInterval == halfInterval)
                     {
                         Char.myCharz().cy++;
                         Service.gI().charMove();
@@ -231,10 +267,11 @@ namespace Mod.Auto
                             Char petInMap = GameScr.findCharInMap(-me.charID);
                             if (petInMap != null && skill1 != null && skill1.template != null)
                             {
-                                MyVector vecPet = new MyVector();
-                                vecPet.addElement(petInMap);
+                                reusableCharVec.removeAllElements();
+                                reusableEmptyMobVec.removeAllElements();
+                                reusableCharVec.addElement(petInMap);
                                 Service.gI().selectSkill(skill3.template.id);
-                                Service.gI().sendPlayerAttack(new MyVector(), vecPet, 2);
+                                Service.gI().sendPlayerAttack(reusableEmptyMobVec, reusableCharVec, 2);
                                 Service.gI().selectSkill(skill1.template.id);
                             }
                         }
@@ -263,21 +300,23 @@ namespace Mod.Auto
                 controlSkill = Char.myCharz().getSkill(Char.myCharz().nClass.skillTemplates[6]);
             else if (Char.myCharz().cgender == 2)
                 controlSkill = Char.myCharz().getSkill(Char.myCharz().nClass.skillTemplates[6]);
-            if (controlSkill != null)
+            if (controlSkill != null && controlSkill.template != null && GameScr.vMob != null)
             {
                 for (int i = 0; i < GameScr.vMob.size(); i++)
                 {
                     Mob superMob = (Mob)GameScr.vMob.elementAt(i);
-                    if (superMob.levelBoss != 0 && !superMob.isMobMe && superMob.hp > 0)
+                    if (superMob != null && superMob.levelBoss != 0 && !superMob.isMobMe && superMob.hp > 0)
                     {
                         Char.myCharz().mobFocus = superMob;
                         if (controlSkill.point > 0 && controlSkill.manaUse < Char.myCharz().cMP && mSystem.currentTimeMillis() - controlSkill.lastTimeUseThisSkill > controlSkill.coolDown)
                         {
-                            MyVector myVector = new MyVector();
-                            myVector.addElement(superMob);
+                            reusableMobVec.removeAllElements();
+                            reusableEmptyCharVec.removeAllElements();
+                            reusableMobVec.addElement(superMob);
                             Service.gI().selectSkill(controlSkill.template.id);
-                            Service.gI().sendPlayerAttack(myVector, new MyVector(), 1);
-                            Service.gI().selectSkill(skill1.template.id);
+                            Service.gI().sendPlayerAttack(reusableMobVec, reusableEmptyCharVec, 1);
+                            if (skill1 != null && skill1.template != null)
+                                Service.gI().selectSkill(skill1.template.id);
                             controlSkill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
                         }
                         return;
@@ -285,28 +324,39 @@ namespace Mod.Auto
                 }
             }
             //đánh khi đệ cần
-            if (saoMayLuoiThe)
+            if (saoMayLuoiThe && skill1 != null && skill1.template != null)
             {
                 saoMayLuoiThe = false;
                 Service.gI().selectSkill(skill1.template.id);
                 switch (ModeAttackWhenNeeded)
                 {
                     case AutoTrainPetAttackMode.AttackClosestMob:
-                        MyVector vecMob = new MyVector();
-                        vecMob.addElement(ClosestMob());
-                        Service.gI().sendPlayerAttack(vecMob, new MyVector(), 1);
+                        Mob targetMob = ClosestMob();
+                        if (targetMob != null)
+                        {
+                            reusableMobVec.removeAllElements();
+                            reusableEmptyCharVec.removeAllElements();
+                            reusableMobVec.addElement(targetMob);
+                            Service.gI().sendPlayerAttack(reusableMobVec, reusableEmptyCharVec, 1);
+                        }
                         break;
                     case AutoTrainPetAttackMode.AttackMyPet:
-                        if (Char.myCharz().cFlag != 8)
-                            Service.gI().getFlag(1, 8);
-                        MyVector vecPet = new MyVector();
-                        vecPet.addElement(GameScr.findCharInMap(-Char.myCharz().charID));
-                        Service.gI().sendPlayerAttack(new MyVector(), vecPet, 2);
+                        Char myPetInMap = GameScr.findCharInMap(-Char.myCharz().charID);
+                        if (myPetInMap != null)
+                        {
+                            if (Char.myCharz().cFlag != 8)
+                                Service.gI().getFlag(1, 8);
+                            reusableCharVec.removeAllElements();
+                            reusableEmptyMobVec.removeAllElements();
+                            reusableCharVec.addElement(myPetInMap);
+                            Service.gI().sendPlayerAttack(reusableEmptyMobVec, reusableCharVec, 2);
+                        }
                         break;
                     case AutoTrainPetAttackMode.AttackMyself:
                         if (Char.myCharz().cFlag != 8)
                             Service.gI().getFlag(1, 8);
-                        Service.gI().sendPlayerAttack(new MyVector(), Utils.getMyVectorMe(), 2);
+                        reusableEmptyMobVec.removeAllElements();
+                        Service.gI().sendPlayerAttack(reusableEmptyMobVec, Utils.getMyVectorMe(), 2);
                         break;
                 }
             }
@@ -314,12 +364,20 @@ namespace Mod.Auto
 
         static Mob ClosestMob()
         {
+            if (GameScr.vMob == null || Char.myCharz() == null)
+                return null;
             Mob result = null;
             int minDistance = int.MaxValue;
+            bool hasFilter = mobTemplateIdList.Count > 0 || mobIdList.Count > 0;
             for (int i = 0; i < GameScr.vMob.size(); i++)
             {
                 Mob mob = (Mob)GameScr.vMob.elementAt(i);
-                if (mob.status != 0 && mob.status != 1 && mob.hp > 0 && !mob.isMobMe && mob.levelBoss == 0 && mob.getTemplate().type != MonsterType.Fly && (mobTemplateIdList.Count > 0 && mobTemplateIdList.Contains(mob.templateId) || mobIdList.Count > 0 && mobIdList.Contains(mob.mobId) || mobTemplateIdList.Count == 0 || mobIdList.Count == 0))
+                if (mob == null || mob.getTemplate() == null)
+                    continue;
+                bool matchFilter = !hasFilter
+                    || (mobTemplateIdList.Count > 0 && mobTemplateIdList.Contains(mob.templateId))
+                    || (mobIdList.Count > 0 && mobIdList.Contains(mob.mobId));
+                if (mob.status != 0 && mob.status != 1 && mob.hp > 0 && !mob.isMobMe && mob.levelBoss == 0 && mob.getTemplate().type != MonsterType.Fly && matchFilter)
                 {
                     int distance = Res.distance(mob.x, mob.y, Char.myCharz().cx, Char.myCharz().cy);
                     if (minDistance > distance)
@@ -334,6 +392,8 @@ namespace Mod.Auto
 
         static void AutoPick()
         {
+            if (GameScr.vItemMap == null || Char.myCharz() == null)
+                return;
             if (mSystem.currentTimeMillis() - lastTimePick > 550)
             {
                 bool hasPickableItem = false;
@@ -342,6 +402,8 @@ namespace Mod.Auto
                 for (int i = GameScr.vItemMap.size() - 1; i >= 0; i--)
                 {
                     ItemMap itemMap = (ItemMap)GameScr.vItemMap.elementAt(i);
+                    if (itemMap == null || itemMap.template == null)
+                        continue;
                     if (itemMap.template.id >= 828 && itemMap.template.id <= 842 || itemMap.template.id == 859 || itemMap.template.id == 362 || itemMap.template.id >= 353 && itemMap.template.id <= 360)
                     {
                         GameScr.vItemMap.removeElementAt(i);
@@ -377,10 +439,11 @@ namespace Mod.Auto
                     if (lastX <= 50 && lastXPet > 50)
                         lastX = lastXPet;
                     isPicking = false;
-                    if (Res.distance(Char.myCharz().cx, Char.myCharz().cy, lastX, Utils.GetYGround(lastX)) > 60)
-                        Utils.TeleportMyChar(lastX);
+                    int backY = Utils.GetYGroundNear(lastX, Char.myCharz().cy);
+                    if (Res.distance(Char.myCharz().cx, Char.myCharz().cy, lastX, backY) > 60)
+                        Utils.TeleportMyChar(lastX, backY);
                     else
-                        Char.myCharz().currentMovePoint = new MovePoint(lastX, Utils.GetYGround(lastX));
+                        Char.myCharz().currentMovePoint = new MovePoint(lastX, backY);
                     isAssignedLastX = false;
                 }
             }

@@ -1,6 +1,4 @@
-﻿using System.Drawing;
-
-namespace Mod.AStar
+﻿namespace Mod.AStar
 {
     public interface IFindAPath
     {

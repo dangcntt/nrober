@@ -10,7 +10,9 @@ namespace Mod.Auto
         internal static bool IsGoingBack => isGoingBack;
         static bool isGoingBack;
         internal static GoBackMode mode { get; set; }
-        static long lastTimeGoBack;
+        static long diedAtMs;
+        static long lastReturnReqMs;
+        static int deathReturnAttempts;
         static long lastTimeUpdate;
 
         internal static bool isEnabled => mode != GoBackMode.Disabled;
@@ -44,15 +46,21 @@ namespace Mod.Auto
 
         internal static void Enable()
         {
-            if (mode != GoBackMode.GoBackToFixedLocation) 
+            if (mode != GoBackMode.GoBackToFixedLocation)
                 return;
-            goingBackTo = new InfoGoBack(TileMap.mapID, TileMap.zoneID, Char.myCharz().cx, Char.myCharz().cy);
-            GameScr.info1.addInfo(string.Format(Strings.gobackTo, TileMap.mapName, TileMap.zoneID, goingBackTo.x, goingBackTo.y) + '!', 0);
+            Char me = Char.myCharz();
+            if (me == null)
+                return;
+            goingBackTo = new InfoGoBack(TileMap.mapID, TileMap.zoneID, me.cx, me.cy);
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo(string.Format(Strings.gobackTo, TileMap.mapName, TileMap.zoneID, goingBackTo.x, goingBackTo.y) + '!', 0);
         }
 
         internal static void Disable()
         {
             isGoingBack = false;
+            diedAtMs = 0L;
+            deathReturnAttempts = 0;
             XmapController.finishXmap();
         }
 
@@ -63,26 +71,42 @@ namespace Mod.Auto
             if (mSystem.currentTimeMillis() - lastTimeUpdate < 1000)
                 return;
             lastTimeUpdate = mSystem.currentTimeMillis();
-            if (Char.myCharz() == null || Char.isLoadingMap)
+            if (!Session_ME.gI().isConnected() || GameCanvas.currentScreen != GameScr.gI())
+            {
+                diedAtMs = 0L;
+                lastReturnReqMs = 0L;
+                deathReturnAttempts = 0;
                 return;
-            if (Char.myCharz().IsCharDead())
+            }
+            Char me = Char.myCharz();
+            if (me == null || Char.isLoadingMap)
+                return;
+            if (me.IsCharDead())
             {
                 if (!AutoRevive.ShouldSuppressGoback())
                     HandleDeath();
             }
-            else if (isGoingBack)
-                HandleGoingBack();
+            else
+            {
+                diedAtMs = 0L;
+                deathReturnAttempts = 0;
+                if (isGoingBack)
+                    HandleGoingBack();
+            }
         }
 
         static void HandleGoingBack()
         {
+            Char me = Char.myCharz();
+            if (me == null)
+                return;
             if (Utils.IsMyCharHome())
             {
-                if (Char.myCharz().cHP <= 1)
+                if (me.cHP <= 1)
                 {
-                    if (Char.myCharz().taskMaint != null && Char.myCharz().taskMaint.taskId > 2)
+                    if (me.taskMaint != null && me.taskMaint.taskId > 2)
                         Service.gI().pickItem(-1);
-                    else
+                    else if (GameScr.gI() != null)
                         GameScr.gI().doUseHP();
                 }
                 else
@@ -91,11 +115,11 @@ namespace Mod.Auto
             else if (TileMap.mapID == goingBackTo.mapID)
             {
                 if (TileMap.zoneID != goingBackTo.zoneID)
-                  Service.gI().requestChangeZone(goingBackTo.zoneID, 0);
-                else 
+                    Service.gI().requestChangeZone(goingBackTo.zoneID, 0);
+                else
                 {
                     Char.chatPopup = null;
-                    if (mode != GoBackMode.GoBackToWhereIDied && (Char.myCharz().cx != goingBackTo.x || Char.myCharz().cy != goingBackTo.y))
+                    if (mode != GoBackMode.GoBackToWhereIDied && (me.cx != goingBackTo.x || me.cy != goingBackTo.y))
                         Utils.TeleportMyChar(goingBackTo.x, goingBackTo.y);
                     else
                         isGoingBack = false;
@@ -105,20 +129,26 @@ namespace Mod.Auto
 
         static void HandleDeath()
         {
+            Char me = Char.myCharz();
+            if (me == null)
+                return;
             long now = mSystem.currentTimeMillis();
-            long timeSinceDeath = now - lastTimeGoBack;
-            if (timeSinceDeath > 4000)
+            if (diedAtMs == 0L)
             {
-                lastTimeGoBack = now;
+                diedAtMs = now;
                 return;
             }
-            if (timeSinceDeath > 3000)
-            {
-                if (mode != GoBackMode.GoBackToFixedLocation)
-                    goingBackTo = new InfoGoBack(TileMap.mapID, TileMap.zoneID, Char.myCharz());
-                Service.gI().returnTownFromDead();
-                isGoingBack = true;
-            }
+            if (now - diedAtMs < 3000L)
+                return;
+            long retryCooldown = deathReturnAttempts >= 3 ? 12000L : 4000L;
+            if (lastReturnReqMs != 0L && now - lastReturnReqMs < retryCooldown)
+                return;
+            if (mode != GoBackMode.GoBackToFixedLocation)
+                goingBackTo = new InfoGoBack(TileMap.mapID, TileMap.zoneID, me);
+            Service.gI().returnTownFromDead();
+            lastReturnReqMs = now;
+            deathReturnAttempts++;
+            isGoingBack = true;
         }
 
         static bool HasChicken() => GameScr.vItemMap.size() > 0;
@@ -135,14 +165,15 @@ namespace Mod.Auto
                 mapID = mapId;
                 zoneID = zoneId;
                 this.x = x;
-                this.y = TileMap.tileTypeAt(x, y, 2) ? y : Utils.GetYGround(x);
+                this.y = TileMap.tileTypeAt(x, y, 2) ? y : Utils.GetYGroundNear(x, y);
             }
             internal InfoGoBack(int mapId, int zoneId, IMapObject mapObject)
             {
                 mapID = mapId;
                 zoneID = zoneId;
                 x = mapObject.getX();
-                y = TileMap.tileTypeAt(x, mapObject.getY(), 2) ? mapObject.getY() : Utils.GetYGround(x);
+                int objY = mapObject.getY();
+                y = TileMap.tileTypeAt(x, objY, 2) ? objY : Utils.GetYGroundNear(x, objY);
             }
         }
 

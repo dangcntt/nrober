@@ -138,7 +138,7 @@ namespace Mod
 #elif UNITY_ANDROID
                 paths = EHVN.FileChooser.Open(new string[] { "video/mp4" });
 #endif
-                if (paths.Length == 0)
+                if (paths == null || paths.Length == 0)
                     return;
                 path = paths[0];
                 Utils.SaveData("intro_path", path);

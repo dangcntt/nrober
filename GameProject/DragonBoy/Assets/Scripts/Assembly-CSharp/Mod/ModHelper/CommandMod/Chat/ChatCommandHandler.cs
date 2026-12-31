@@ -45,7 +45,20 @@ namespace Mod.ModHelper.CommandMod.Chat
         /// <summary>
         /// Lưu lệnh chat.
         /// </summary>
-        public static void save() => File.WriteAllText(Utils.PathChatCommand, JsonConvert.SerializeObject(chatCommands));
+        public static void save()
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(Utils.PathChatCommand);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    Directory.CreateDirectory(dir);
+                File.WriteAllText(Utils.PathChatCommand, JsonConvert.SerializeObject(chatCommands));
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogException(ex);
+            }
+        }
 
         /// <summary>
         /// Tìm và thực hiện lệnh chat.

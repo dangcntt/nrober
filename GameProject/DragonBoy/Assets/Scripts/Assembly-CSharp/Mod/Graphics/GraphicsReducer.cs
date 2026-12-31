@@ -445,24 +445,31 @@ namespace Mod.Graphics
 
         internal static void InitializeTileMap(bool isFill)
         {
-            if (isFill == lastIsFill && mapTile != null)
+            if (isFill == lastIsFill && mapTile != null && mapTile.texture != null)
                 return;
             lastIsFill = isFill;
-            mapTile.w = mapTile.h = 25 * mGraphics.zoomLevel;
-            mapTile.texture = new Texture2D(25 * mGraphics.zoomLevel, 25 * mGraphics.zoomLevel);
+            if (mapTile == null)
+                mapTile = new Image();
+            if (mapTile.texture != null)
+                mGraphics.QueueDestroyTexture(mapTile.texture);
+            int size = Math.Max(1, 25 * mGraphics.zoomLevel);
+            mapTile.w = mapTile.h = size;
+            mapTile.texture = new Texture2D(size, size);
+            mapTile.isOwnedRuntimeTexture = true;
             for (int i = 0; i < mapTile.texture.width; i++)
                 for (int j = 0; j < mapTile.texture.height; j++)
                     mapTile.texture.SetPixel(i, j, isFill ? colorMap : Color.clear);
             if (!isFill)
             {
+                int border = Math.Min(mGraphics.zoomLevel, size);
                 for (int i = 0; i < mapTile.texture.width; i++)
                 {
-                    for (int j = 0; j < mGraphics.zoomLevel; j++)
+                    for (int j = 0; j < border; j++)
                     {
                         mapTile.texture.SetPixel(i, j, colorMap);
                         mapTile.texture.SetPixel(j, i, colorMap);
-                        mapTile.texture.SetPixel(mapTile.texture.width - j, i, colorMap);
-                        mapTile.texture.SetPixel(i, mapTile.texture.height - j, colorMap);
+                        mapTile.texture.SetPixel(mapTile.texture.width - 1 - j, i, colorMap);
+                        mapTile.texture.SetPixel(i, mapTile.texture.height - 1 - j, colorMap);
                     }
                 }
             }

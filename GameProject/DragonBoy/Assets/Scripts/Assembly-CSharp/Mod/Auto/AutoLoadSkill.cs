@@ -50,7 +50,7 @@ namespace Mod.Auto
         internal static void SaveSkillBarPreset()
         {
             Char me = Char.myCharz();
-            if (me == null)
+            if (me == null || GameScr.keySkill == null)
                 return;
             string[] parts = new string[GameScr.keySkill.Length];
             for (int i = 0; i < GameScr.keySkill.Length; i++)
@@ -66,7 +66,7 @@ namespace Mod.Auto
         internal static void LoadSkillBarPreset(bool silent = false)
         {
             Char me = Char.myCharz();
-            if (me == null || me.vSkillFight == null || me.vSkillFight.size() == 0)
+            if (me == null || me.vSkillFight == null || me.vSkillFight.size() == 0 || GameScr.keySkill == null || GameScr.onScreenSkill == null)
             {
                 if (!silent && GameScr.info1 != null)
                     GameScr.info1.addInfo("Chưa có dữ liệu skill để nạp!", 0);
@@ -153,9 +153,15 @@ namespace Mod.Auto
 
         internal static void Update()
         {
-            if (GameCanvas.currentScreen != GameScr.gI() || Char.isLoadingMap)
+            if (Session_ME.gI() == null || !Session_ME.gI().isConnected())
+            {
+                lastLoadedCharId = int.MinValue;
+                lastLoadedAutoSkillsCharId = int.MinValue;
+                lastCheckMs = 0L;
+                lastCastMs = 0L;
                 return;
-            if (!Session_ME.gI().isConnected())
+            }
+            if (GameCanvas.currentScreen != GameScr.gI() || Char.isLoadingMap)
                 return;
             Char me = Char.myCharz();
             if (me == null)
@@ -167,7 +173,9 @@ namespace Mod.Auto
                 LoadSkillBarPreset(true);
             }
 
-            if (!AutoUseSkillEnabled || me.IsCharDead() || me.isCharge)
+            if (!AutoUseSkillEnabled || me.IsCharDead() || me.isCharge
+                || me.isFlyAndCharge || me.isStandAndCharge || me.isUseSkillAfterCharge
+                || me.isLockMove || me.isWaitMonkey)
                 return;
 
             long now = mSystem.currentTimeMillis();
@@ -184,6 +192,16 @@ namespace Mod.Auto
                 Skill s = (Skill)me.vSkillFight.elementAt(i);
                 if (s == null || s.template == null || !autoSkillIds.Contains(s.template.id))
                     continue;
+                // H13: never auto-cast charge/self-destruct skills via single packet
+                if (s.template.id == 10 || s.template.id == 11 || s.template.id == 14)
+                    continue;
+                if (s.template.maxPoint > 0 && s.point <= 0)
+                    continue;
+                // Skip redundant active self-buffs
+                if ((s.template.id == 13 && me.isMonkey != 0)
+                    || (s.template.id == 19 && me.protectEff)
+                    || (s.template.id == 8 && me.isCharge))
+                    continue;
                 if (s.paintCanNotUseSkill || now - s.lastTimeUseThisSkill <= s.coolDown + 100L)
                     continue;
                 if (!HasEnoughMana(me, s))
@@ -193,15 +211,7 @@ namespace Mod.Auto
                 if (!isSelfBuff && me.mobFocus == null && me.charFocus == null)
                     continue;
 
-                Skill prevSkill = me.myskill;
-                Service.gI().selectSkill(s.template.id);
-                me.myskill = s;
-
-                if (isSelfBuff)
-                {
-                    Service.gI().sendPlayerAttack(emptyMobVec, emptyCharVec, -1);
-                }
-                else
+                if (!isSelfBuff)
                 {
                     targetMobVec.removeAllElements();
                     targetCharVec.removeAllElements();
@@ -211,14 +221,26 @@ namespace Mod.Auto
                         targetCharVec.addElement(me.charFocus);
 
                     if (targetMobVec.size() == 0 && targetCharVec.size() == 0)
-                    {
-                        if (prevSkill != null && prevSkill.template != null)
-                        {
-                            Service.gI().selectSkill(prevSkill.template.id);
-                            me.myskill = prevSkill;
-                        }
                         continue;
-                    }
+                }
+
+                Skill prevSkill = me.myskill;
+                if (prevSkill != s)
+                {
+                    Service.gI().selectSkill(s.template.id);
+                    me.myskill = s;
+                }
+
+                if (isSelfBuff)
+                {
+                    sbyte sub = GetSelfBuffSubId(s.template.id);
+                    if (sub >= 0)
+                        Service.gI().skill_not_focus(sub);
+                    else
+                        Service.gI().sendPlayerAttack(emptyMobVec, emptyCharVec, -1);
+                }
+                else
+                {
                     Service.gI().sendPlayerAttack(targetMobVec, targetCharVec, -1);
                 }
 
@@ -231,6 +253,20 @@ namespace Mod.Auto
                     me.myskill = prevSkill;
                 }
                 return;
+            }
+        }
+
+        private static sbyte GetSelfBuffSubId(sbyte id)
+        {
+            switch (id)
+            {
+                case 6: return 0;   // Thái dương hạ san
+                case 8: return 1;   // Tái tạo năng lượng
+                case 12: return 8;  // Đẻ trứng
+                case 13: return 6;  // Biến khỉ
+                case 19: return 9;  // Khiên năng lượng
+                case 21: return 10; // Huýt sáo
+                default: return -1;
             }
         }
 

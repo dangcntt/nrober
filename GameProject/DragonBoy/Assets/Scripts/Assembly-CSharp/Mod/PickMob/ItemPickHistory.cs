@@ -27,9 +27,12 @@ namespace Mod.PickMob
             public int ZoneId;
         }
 
+        private const long SAVE_DEBOUNCE_MS = 5000L;
         private static bool loaded;
         private static bool isEnabled = true;
         private static bool includeGoldGem;
+        private static bool isDirty;
+        private static long lastSaveMs;
         private static readonly List<PickRecord> records = new List<PickRecord>(64);
 
         internal static bool IsEnabled
@@ -131,6 +134,23 @@ namespace Mod.PickMob
             if (records.Count > MAX_RECORDS)
                 records.RemoveRange(MAX_RECORDS, records.Count - MAX_RECORDS);
 
+            isDirty = true;
+            long now = mSystem.currentTimeMillis();
+            if (lastSaveMs == 0L)
+                lastSaveMs = now;
+            else if (now - lastSaveMs >= SAVE_DEBOUNCE_MS)
+                FlushIfDirty(true);
+        }
+
+        internal static void FlushIfDirty(bool force = false)
+        {
+            if (!isDirty)
+                return;
+            long now = mSystem.currentTimeMillis();
+            if (!force && now - lastSaveMs < SAVE_DEBOUNCE_MS)
+                return;
+            isDirty = false;
+            lastSaveMs = now;
             SaveRecords();
         }
 
@@ -167,6 +187,8 @@ namespace Mod.PickMob
         {
             EnsureLoaded();
             records.Clear();
+            isDirty = false;
+            lastSaveMs = mSystem.currentTimeMillis();
             SaveRecords();
             if (GameScr.info1 != null)
                 GameScr.info1.addInfo("Đã xóa toàn bộ lịch sử nhặt đồ!", 0);

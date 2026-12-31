@@ -687,58 +687,53 @@ namespace Mod
             return false;
         }
 
-        internal static void SaveData(string name, long value, bool isCommon = true)
+        private static void WriteBytesAtomic(string name, byte[] buffer, bool isCommon)
         {
-            string path = dataPath;
-            if (!isCommon)
-                path = Path.Combine(Rms.GetiPhoneDocumentsPath(), "ModData");
-            if (!Directory.Exists(path))
-                Directory.CreateDirectory(path);
-            FileStream fileStream = new FileStream(Path.Combine(path, name), FileMode.Create);
-            fileStream.Write(BitConverter.GetBytes(value), 0, 8);
-            fileStream.Flush();
-            fileStream.Close();
+            if (string.IsNullOrEmpty(name) || buffer == null)
+                return;
+            string dir = isCommon ? dataPath : Path.Combine(Rms.GetiPhoneDocumentsPath(), "ModData");
+            if (!Directory.Exists(dir))
+                Directory.CreateDirectory(dir);
+            string targetPath = Path.Combine(dir, name);
+            string tmpPath = targetPath + ".tmp";
+            try
+            {
+                using (FileStream fs = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    fs.Write(buffer, 0, buffer.Length);
+                    fs.Flush();
+                }
+                if (File.Exists(targetPath))
+                    File.Delete(targetPath);
+                File.Move(tmpPath, targetPath);
+            }
+            catch
+            {
+                try
+                {
+                    if (File.Exists(tmpPath))
+                        File.Delete(tmpPath);
+                }
+                catch { }
+                using (FileStream fs = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    fs.Write(buffer, 0, buffer.Length);
+                    fs.Flush();
+                }
+            }
         }
+
+        internal static void SaveData(string name, long value, bool isCommon = true)
+            => WriteBytesAtomic(name, BitConverter.GetBytes(value), isCommon);
 
         internal static void SaveData(string name, bool status, bool isCommon = true)
-        {
-            string path = dataPath;
-            if (!isCommon)
-                path = Path.Combine(Rms.GetiPhoneDocumentsPath(), "ModData");
-            if (!Directory.Exists(path))
-                Directory.CreateDirectory(path);
-            FileStream fileStream = new FileStream(Path.Combine(path, name), FileMode.Create);
-            fileStream.Write(new byte[] { (byte)(status ? 1 : 0) }, 0, 1);
-            fileStream.Flush();
-            fileStream.Close();
-        }
+            => WriteBytesAtomic(name, new byte[] { (byte)(status ? 1 : 0) }, isCommon);
 
         internal static void SaveData(string name, string data, bool isCommon = true)
-        {
-            string path = dataPath;
-            if (!isCommon)
-                path = Path.Combine(Rms.GetiPhoneDocumentsPath(), "ModData");
-            if (!Directory.Exists(path))
-                Directory.CreateDirectory(path);
-            FileStream fileStream = new FileStream(Path.Combine(path, name), FileMode.Create);
-            byte[] buffer = Encoding.UTF8.GetBytes(data);
-            fileStream.Write(buffer, 0, buffer.Length);
-            fileStream.Flush();
-            fileStream.Close();
-        }
+            => WriteBytesAtomic(name, Encoding.UTF8.GetBytes(data ?? string.Empty), isCommon);
 
         internal static void SaveData(string name, double value, bool isCommon = true)
-        {
-            string path = dataPath;
-            if (!isCommon)
-                path = Path.Combine(Rms.GetiPhoneDocumentsPath(), "ModData");
-            if (!Directory.Exists(path))
-                Directory.CreateDirectory(path);
-            FileStream fileStream = new FileStream(Path.Combine(path, name), FileMode.Create);
-            fileStream.Write(BitConverter.GetBytes(value), 0, 8);
-            fileStream.Flush();
-            fileStream.Close();
-        }
+            => WriteBytesAtomic(name, BitConverter.GetBytes(value), isCommon);
 
         /// <summary>
         /// Dịch chuyển đến đối tượng trong map
@@ -818,26 +813,34 @@ namespace Mod
         [HotkeyCommand('w')]
         internal static void KhinhCong()
         {
-            Char.myCharz().cy -= 50;
+            Char me = Char.myCharz();
+            if (me == null) return;
+            me.cy -= 50;
             Service.gI().charMove();
         }
 
         [HotkeyCommand('s')]
         internal static void DonTho()
         {
-            Char.myCharz().cy += 50;
+            Char me = Char.myCharz();
+            if (me == null) return;
+            me.cy += 50;
             Service.gI().charMove();
         }
 
         internal static void DichTrai()
         {
-            Char.myCharz().cx -= 50;
+            Char me = Char.myCharz();
+            if (me == null) return;
+            me.cx -= 50;
             Service.gI().charMove();
         }
 
         internal static void DichPhai()
         {
-            Char.myCharz().cx += 50;
+            Char me = Char.myCharz();
+            if (me == null) return;
+            me.cx += 50;
             Service.gI().charMove();
         }
 

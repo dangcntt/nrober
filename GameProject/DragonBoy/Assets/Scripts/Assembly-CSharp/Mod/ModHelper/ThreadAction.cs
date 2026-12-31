@@ -30,9 +30,13 @@ namespace Mod.ModHelper
         /// </summary>
         public void performAction()
         {
+#if !ENABLE_IL2CPP
             if (IsActing)
-                threadAction.Abort();
-
+            {
+                try { threadAction.Abort(); }
+                catch { }
+            }
+#endif
             executeAction();
         }
 

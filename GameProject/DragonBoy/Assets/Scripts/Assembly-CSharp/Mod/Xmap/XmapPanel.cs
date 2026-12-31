@@ -21,7 +21,7 @@ namespace Mod.Xmap
 
         static void Paint(Panel panel, mGraphics g)
         {
-            PaintPanelTemplates.PaintCollectionCaptionAndDescriptionTemplate(panel, g, currentMaps, mapID => TileMap.mapNames[mapID], mapID => $"ID: {mapID}");
+            PaintPanelTemplates.PaintCollectionCaptionAndDescriptionTemplate(panel, g, currentMaps, mapID => XmapUtils.GetMapNameById(mapID), mapID => $"ID: {mapID}");
         }
 
         static void PaintTabHeader(Panel panel, mGraphics g)
@@ -38,6 +38,8 @@ namespace Mod.Xmap
         {
             InfoDlg.hide();
             panel.hide();
+            if (currentMaps == null || panel.selected < 0 || panel.selected >= currentMaps.Count)
+                return;
             XmapController.start(currentMaps[panel.selected]);
         }
     }

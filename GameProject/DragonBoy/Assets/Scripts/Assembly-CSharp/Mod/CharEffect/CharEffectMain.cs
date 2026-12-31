@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -17,6 +18,9 @@ namespace Mod.CharEffect
         static readonly int PADDING = 5;
 
         static Image[] charEffectImages;
+
+        static readonly Image[] effImgBuf = new Image[16];
+        static readonly string[] effStrBuf = new string[16];
 
         internal static void Init()
         {
@@ -179,46 +183,109 @@ namespace Mod.CharEffect
             g.setColor(new Color(0f, 0f, 0f, 0.4f));
             g.fillRect(GameCanvas.w / 2 - mFont.tahoma_7b_red.getWidth(str) / 2 - 5, 50 + 1, mFont.tahoma_7b_red.getWidth(str) + 8, 10);
             mFont.tahoma_7b_red.drawString(g, str, GameCanvas.w / 2, 50, mFont.CENTER);
-            if (focus.charEffectTime != null && focus.charEffectTime.HasAnyEffect())
+            if (focus.charEffectTime != null && focus.charEffectTime.HasAnyEffect() && charEffectImages != null && charEffectImages.Length >= 20)
             {
-                Dictionary<Image, string> effects = new Dictionary<Image, string>();
-                if (focus.charEffectTime.hasBlackStarDragonBall)
-                    effects.Add(charEffectImages[TileMap.mapID - 85], focus.charEffectTime.timeHoldingBlackStarDragonBall + "s");
-                if (focus.charEffectTime.hasShield)
-                    effects.Add(charEffectImages[7], "~" + focus.charEffectTime.timeShield + "s");
-                if (focus.charEffectTime.hasMonkey)
-                    effects.Add(charEffectImages[8], focus.charEffectTime.timeMonkey + "s");
-                if (focus.charEffectTime.hasHuytSao)
-                    effects.Add(charEffectImages[9], focus.charEffectTime.timeHuytSao + "s");
-                if (focus.charEffectTime.hasMobMe)
-                    effects.Add(charEffectImages[10], focus.charEffectTime.timeMobMe + "s");
-                if (focus.charEffectTime.isHypnotized)
-                    effects.Add(charEffectImages[11], focus.charEffectTime.isHypnotizedByMe ? "" : "~" + focus.charEffectTime.timeHypnotized + "s");
-                if (focus.charEffectTime.isTeleported)
-                    effects.Add(charEffectImages[12], focus.charEffectTime.timeTeleported + "s");
-                if (focus.charEffectTime.isTDHS)
-                    effects.Add(charEffectImages[13], focus.charEffectTime.timeTDHS + "s");
-                if (focus.charEffectTime.isTied)
-                    effects.Add(charEffectImages[14], focus.charEffectTime.isTiedByMe ? "" : "~" + focus.charEffectTime.timeTied + "s");
-                if (focus.charEffectTime.isStone)
-                    effects.Add(charEffectImages[15], focus.charEffectTime.timeStone + "s");
-                if (focus.charEffectTime.isChocolate)
-                    effects.Add(charEffectImages[16], focus.charEffectTime.timeChocolate + "s");
-                if (focus.charEffectTime.isSelfExplode)
-                    effects.Add(charEffectImages[17], focus.charEffectTime.timeSelfExplode + "s");
-                if (focus.charEffectTime.hasNamekianDragonBall)
-                    effects.Add(charEffectImages[18], "???");
-                if (focus.charEffectTime.isQCKK)
-                    effects.Add(charEffectImages[19], focus.charEffectTime.timeQCKK + "s");
-
-                int totalWidth = charEffectImages[0].w / mGraphics.zoomLevel * effects.Count + PADDING * (effects.Count - 1);
-                int xStart = GameCanvas.w / 2 - totalWidth / 2;
-                g.fillRect(xStart - 3, 64 - 3, totalWidth + 6, 20 + mFont.tahoma_7b_white.getHeight() + 6);
-                foreach (KeyValuePair<Image, string> effect in effects)
+                int effCount = 0;
+                int nrdIdx = TileMap.mapID - 85;
+                if (focus.charEffectTime.hasBlackStarDragonBall && nrdIdx >= 0 && nrdIdx < 7 && charEffectImages[nrdIdx] != null)
                 {
-                    g.drawImage(effect.Key, xStart, 64);
-                    mFont.tahoma_7_white.drawString(g, effect.Value, xStart + 20 / 2, 64 + mFont.tahoma_7b_white.getHeight() + 20 / 2, mFont.CENTER, mFont.tahoma_7b_dark);
-                    xStart += 20 + PADDING;
+                    effImgBuf[effCount] = charEffectImages[nrdIdx];
+                    effStrBuf[effCount] = focus.charEffectTime.timeHoldingBlackStarDragonBall + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.hasShield && charEffectImages[7] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[7];
+                    effStrBuf[effCount] = "~" + focus.charEffectTime.timeShield + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.hasMonkey && charEffectImages[8] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[8];
+                    effStrBuf[effCount] = focus.charEffectTime.timeMonkey + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.hasHuytSao && charEffectImages[9] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[9];
+                    effStrBuf[effCount] = focus.charEffectTime.timeHuytSao + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.hasMobMe && charEffectImages[10] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[10];
+                    effStrBuf[effCount] = focus.charEffectTime.timeMobMe + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.isHypnotized && charEffectImages[11] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[11];
+                    effStrBuf[effCount] = focus.charEffectTime.isHypnotizedByMe ? "" : "~" + focus.charEffectTime.timeHypnotized + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.isTeleported && charEffectImages[12] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[12];
+                    effStrBuf[effCount] = focus.charEffectTime.timeTeleported + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.isTDHS && charEffectImages[13] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[13];
+                    effStrBuf[effCount] = focus.charEffectTime.timeTDHS + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.isTied && charEffectImages[14] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[14];
+                    effStrBuf[effCount] = focus.charEffectTime.isTiedByMe ? "" : "~" + focus.charEffectTime.timeTied + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.isStone && charEffectImages[15] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[15];
+                    effStrBuf[effCount] = focus.charEffectTime.timeStone + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.isChocolate && charEffectImages[16] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[16];
+                    effStrBuf[effCount] = focus.charEffectTime.timeChocolate + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.isSelfExplode && charEffectImages[17] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[17];
+                    effStrBuf[effCount] = focus.charEffectTime.timeSelfExplode + "s";
+                    effCount++;
+                }
+                if (focus.charEffectTime.hasNamekianDragonBall && charEffectImages[18] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[18];
+                    effStrBuf[effCount] = "???";
+                    effCount++;
+                }
+                if (focus.charEffectTime.isQCKK && charEffectImages[19] != null)
+                {
+                    effImgBuf[effCount] = charEffectImages[19];
+                    effStrBuf[effCount] = focus.charEffectTime.timeQCKK + "s";
+                    effCount++;
+                }
+                if (effCount > 0)
+                {
+                    int iconW = (charEffectImages[0] != null) ? (charEffectImages[0].w / Math.Max(1, mGraphics.zoomLevel)) : 20;
+                    if (iconW <= 0) iconW = 20;
+                    int totalWidth = iconW * effCount + PADDING * (effCount - 1);
+                    int xStart = GameCanvas.w / 2 - totalWidth / 2;
+                    g.fillRect(xStart - 3, 64 - 3, totalWidth + 6, 20 + mFont.tahoma_7b_white.getHeight() + 6);
+                    for (int i = 0; i < effCount; i++)
+                    {
+                        g.drawImage(effImgBuf[i], xStart, 64);
+                        mFont.tahoma_7_white.drawString(g, effStrBuf[i], xStart + 10, 64 + mFont.tahoma_7b_white.getHeight() + 10, mFont.CENTER, mFont.tahoma_7b_dark);
+                        effImgBuf[i] = null;
+                        effStrBuf[i] = null;
+                        xStart += 20 + PADDING;
+                    }
                 }
             }
         }
@@ -237,6 +304,22 @@ namespace Mod.CharEffect
         }
 
         internal static void setState(bool value) => isEnabled = value;
+
+        internal static void OnMapChanged()
+        {
+            storedChars.Clear();
+        }
+
+        internal static void Reset()
+        {
+            storedChars.Clear();
+            isNRDAdded = false;
+            isTieAdded = false;
+            isTDHSAdded = false;
+            isMobMeAdded = false;
+            isMonkeyAdded = false;
+            NRSDImageId = 0;
+        }
 
         internal static void UpdateChar(Char ch)
         {

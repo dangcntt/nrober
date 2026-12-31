@@ -163,6 +163,8 @@ namespace Mod.TeleportMenu
                         if (!string.IsNullOrEmpty(str))
                         {
                             string[] s = str.Split(',');
+                            if (s.Length < 3)
+                                continue;
                             TeleportChar teleportChar = new TeleportChar(s[0], int.Parse(s[1]), long.Parse(s[2]));
                             if (listTeleportChars.Contains(teleportChar)) 
                                 continue;
@@ -178,10 +180,15 @@ namespace Mod.TeleportMenu
 
         internal static void SaveData()
         {
-            string data = "";
-            foreach (TeleportChar teleportChar in listTeleportChars)
-                data += teleportChar.Name + "," + teleportChar.ID + "," + teleportChar.LastTimeTeleportTo + "|";
-            Utils.SaveData($"teleport_list_{GameMidlet.IP}_{GameMidlet.PORT}", data);
+            var sb = new System.Text.StringBuilder(listTeleportChars.Count * 24);
+            for (int i = 0; i < listTeleportChars.Count; i++)
+            {
+                TeleportChar teleportChar = listTeleportChars[i];
+                if (teleportChar == null)
+                    continue;
+                sb.Append(teleportChar.Name).Append(',').Append(teleportChar.ID).Append(',').Append(teleportChar.LastTimeTeleportTo).Append('|');
+            }
+            Utils.SaveData($"teleport_list_{GameMidlet.IP}_{GameMidlet.PORT}", sb.ToString());
         }
 
         static void ShowListChars(TeleportStatus status)
@@ -242,78 +249,140 @@ namespace Mod.TeleportMenu
 
         internal static void Update()
         {
-            if (GameCanvas.gameTick % (60 * Time.timeScale) == 0)
+            if (Time.timeScale <= 0f || GameCanvas.currentScreen != GameScr.gI() || !Session_ME.gI().isConnected())
+                return;
+            int tick60 = Mathf.Max(1, Mathf.RoundToInt(60f * Time.timeScale));
+            if (GameCanvas.gameTick % tick60 == 0)
             {
-                foreach (TeleportChar teleportChar in listTeleportChars.Where(tC => tC.Name == "no name"))
+                for (int i = 0; i < listTeleportChars.Count; i++)
                 {
+                    TeleportChar teleportChar = listTeleportChars[i];
+                    if (teleportChar == null || teleportChar.Name != "no name")
+                        continue;
                     Char c = GameScr.findCharInMap(teleportChar.ID);
-                    if (c == null) 
+                    if (c == null)
                         continue;
                     teleportChar.Name = c.cName;
                 }
             }
-            if (isAutoTeleportTo)
+            if (isAutoTeleportTo && charAutoTeleportTo != null)
             {
                 bool isCharInMap = false;
-                for (int i = 0; i < GameScr.vCharInMap.size(); i++)
+                if (GameScr.vCharInMap != null)
                 {
-                    Char c = (Char)GameScr.vCharInMap.elementAt(i);
-                    if (c.charID == charAutoTeleportTo.ID)
+                    for (int i = 0; i < GameScr.vCharInMap.size(); i++)
                     {
-                        isCharInMap = true;
-                        break;
+                        Char c = (Char)GameScr.vCharInMap.elementAt(i);
+                        if (c != null && c.charID == charAutoTeleportTo.ID)
+                        {
+                            isCharInMap = true;
+                            break;
+                        }
                     }
                 }
-                if (GameCanvas.gameTick % 30 * Time.timeScale == 0)
+                int tick30 = Mathf.Max(1, Mathf.RoundToInt(30f * Time.timeScale));
+                if (GameCanvas.gameTick % tick30 == 0)
                 {
                     if (isCharInMap && previousDisguiseId != -1 && !isChangeDisguise)
+                    {
+                        int targetPrevDisguise = previousDisguiseId;
+                        isChangeDisguise = true;
                         new Thread(() =>
                         {
-                            isChangeDisguise = true;
-                            for (int j = 0; j < Char.myCharz().arrItemBag.Length; j++)
+                            try
                             {
-                                Item item = Char.myCharz().arrItemBag[j];
-                                if (item != null && item.template.id == previousDisguiseId)
+                                const int MAX_ATTEMPTS = 6;
+                                for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++)
                                 {
-                                    do
+                                    Char me = Char.myCharz();
+                                    if (me == null || me.arrItemBag == null || me.arrItemBody == null || me.arrItemBody.Length <= 5)
+                                        break;
+                                    Item equipped = me.arrItemBody[5];
+                                    if (equipped != null && equipped.template != null && equipped.template.id == targetPrevDisguise)
+                                        break;
+                                    int bagIdx = -1;
+                                    for (int j = 0; j < me.arrItemBag.Length; j++)
                                     {
-                                        Service.gI().getItem(4, (sbyte)j);
-                                        Thread.Sleep(500);
+                                        Item item = me.arrItemBag[j];
+                                        if (item != null && item.template != null && item.template.id == targetPrevDisguise)
+                                        {
+                                            bagIdx = j;
+                                            break;
+                                        }
                                     }
-                                    while (Char.myCharz().arrItemBody[5].template.id != previousDisguiseId);
-                                    break;
+                                    if (bagIdx < 0)
+                                        break;
+                                    sbyte sendIdx = (sbyte)bagIdx;
+                                    Mod.ModHelper.MainThreadDispatcher.Dispatch(() => Service.gI().getItem(4, sendIdx));
+                                    Thread.Sleep(500);
                                 }
                             }
-                            previousDisguiseId = -1;
-                        }).Start();
+                            finally
+                            {
+                                previousDisguiseId = -1;
+                                isChangeDisguise = false;
+                            }
+                        })
+                        { IsBackground = true }.Start();
+                    }
                 }
                 if (!isCharInMap && isAutoTeleportTo && mSystem.currentTimeMillis() - lastTimeAutoTeleportTo >= 2000)
                 {
                     lastTimeAutoTeleportTo = mSystem.currentTimeMillis();
-                    if (previousDisguiseId == -1) 
-                        new Thread(() => 
+                    int targetCharId = charAutoTeleportTo.ID;
+                    if (previousDisguiseId == -1 && !isChangeDisguise)
                     {
-                        if (Char.myCharz().arrItemBody[5] == null || Char.myCharz().arrItemBody[5] != null && (Char.myCharz().arrItemBody[5].template.id < 592 || Char.myCharz().arrItemBody[5].template.id > 594))
+                        isChangeDisguise = true;
+                        new Thread(() =>
                         {
-                            if (Char.myCharz().arrItemBody[5] != null)
-                                previousDisguiseId = Char.myCharz().arrItemBody[5].template.id;
-                            for (int i = 0; i < Char.myCharz().arrItemBag.Length; i++)
+                            try
                             {
-                                Item item = Char.myCharz().arrItemBag[i];
-                                if (item != null && item.template.id >= 592 && item.template.id <= 594)
+                                Char me = Char.myCharz();
+                                if (me != null && me.arrItemBag != null && me.arrItemBody != null && me.arrItemBody.Length > 5)
                                 {
-                                    do
+                                    Item body5 = me.arrItemBody[5];
+                                    bool wearingYardrat = body5 != null && body5.template != null
+                                        && body5.template.id >= 592 && body5.template.id <= 594;
+                                    if (!wearingYardrat)
                                     {
-                                        Service.gI().getItem(4, (sbyte)i);
-                                        Thread.Sleep(250);
+                                        if (body5 != null && body5.template != null)
+                                            previousDisguiseId = body5.template.id;
+                                        const int MAX_ATTEMPTS = 6;
+                                        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++)
+                                        {
+                                            me = Char.myCharz();
+                                            if (me == null || me.arrItemBag == null || me.arrItemBody == null || me.arrItemBody.Length <= 5)
+                                                break;
+                                            body5 = me.arrItemBody[5];
+                                            if (body5 != null && body5.template != null && body5.template.id >= 592 && body5.template.id <= 594)
+                                                break;
+                                            int bagIdx = -1;
+                                            for (int i = 0; i < me.arrItemBag.Length; i++)
+                                            {
+                                                Item item = me.arrItemBag[i];
+                                                if (item != null && item.template != null && item.template.id >= 592 && item.template.id <= 594)
+                                                {
+                                                    bagIdx = i;
+                                                    break;
+                                                }
+                                            }
+                                            if (bagIdx < 0)
+                                                break;
+                                            sbyte sendIdx = (sbyte)bagIdx;
+                                            Mod.ModHelper.MainThreadDispatcher.Dispatch(() => Service.gI().getItem(4, sendIdx));
+                                            Thread.Sleep(300);
+                                        }
                                     }
-                                    while (Char.myCharz().arrItemBody[5].template.id < 592 || Char.myCharz().arrItemBody[5].template.id > 594);
-                                    break;
                                 }
+                                Mod.ModHelper.MainThreadDispatcher.Dispatch(() => TeleportToPlayer(targetCharId, false));
                             }
-                        }
-                        TeleportToPlayer(charAutoTeleportTo.ID, false);
-                    }).Start();
+                            finally
+                            {
+                                isChangeDisguise = false;
+                            }
+                        })
+                        { IsBackground = true }.Start();
+                    }
                     charAutoTeleportTo.LastTimeTeleportTo = mSystem.currentTimeMillis();
                 }
             }
@@ -369,8 +438,14 @@ namespace Mod.TeleportMenu
                     str = Strings.teleportMenuAutoTeleportTo;
                     action = () =>
                     {
+                        charAutoTeleportTo = teleportChar;
+                        isAutoTeleportTo = true;
+                        lastTimeAutoTeleportTo = 0L;
+                        previousDisguiseId = -1;
+                        isChangeDisguise = false;
                         currentTeleportStatus = TeleportStatus.TeleportTo;
-                        showTeleportCharListPanel();
+                        if (GameScr.info1 != null)
+                            GameScr.info1.addInfo(string.Format(Strings.teleportMenuTeleportingToCharacter, teleportChar) + "...", 0);
                     };
                     break;
             }

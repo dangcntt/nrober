@@ -268,10 +268,6 @@ public class mGraphics
 
 	public void drawLine(int x1, int y1, int x2, int y2)
 	{
-		x1 *= zoomLevel;
-		y1 *= zoomLevel;
-		x2 *= zoomLevel;
-		y2 *= zoomLevel;
 		if (y1 == y2)
 		{
 			if (x1 > x2)
@@ -294,6 +290,10 @@ public class mGraphics
 			fillRect(x1, y1, 1, y2 - y1);
 			return;
 		}
+		x1 *= zoomLevel;
+		y1 *= zoomLevel;
+		x2 *= zoomLevel;
+		y2 *= zoomLevel;
 		if (isTranslate)
 		{
 			x1 += translateX;

@@ -23,11 +23,28 @@ namespace Mod.ModHelper.CommandMod
         /// </remarks>
         /// <param name="typeFullName"></param>
         /// <returns>Danh sách các hàm trong class.</returns>
+        private static Type[] GetSafeTypes()
+        {
+            try
+            {
+                return typeof(CommandUtils).Assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                return ex.Types != null ? ex.Types.Where(t => t != null).ToArray() : new Type[0];
+            }
+            catch
+            {
+                return new Type[0];
+            }
+        }
+
         public static MethodInfo[] getMethods(string typeFullName)
         {
-            return typeof(CommandUtils).Assembly
-                .GetTypes().FirstOrDefault(x => x.FullName.ToLower() == typeFullName.ToLower())
-                .GetMethods(STATIC_VOID);
+            if (string.IsNullOrEmpty(typeFullName))
+                return null;
+            Type target = GetSafeTypes().FirstOrDefault(x => x != null && x.FullName != null && string.Equals(x.FullName, typeFullName, StringComparison.OrdinalIgnoreCase));
+            return target != null ? target.GetMethods(STATIC_VOID) : null;
         }
 
         /// <summary>
@@ -42,8 +59,8 @@ namespace Mod.ModHelper.CommandMod
         /// <returns>Danh sách các hàm của Assembly hiện tại.</returns>
         public static MethodInfo[] GetMethods()
         {
-            return typeof(CommandUtils).Assembly
-                .GetTypes().Where(x => x.IsClass)
+            return GetSafeTypes()
+                .Where(x => x != null && x.IsClass)
                 .SelectMany(x => x.GetMethods(STATIC_VOID))
                 .ToArray();
         }

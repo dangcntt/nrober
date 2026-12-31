@@ -8,7 +8,8 @@ namespace Mod.ModHelper
     internal abstract class ThreadActionUpdate<T> : ThreadAction<T>
         where T : ThreadActionUpdate<T>, new()
     {
-        bool isActing;
+        volatile bool isActing;
+        volatile int runToken;
 
         internal new bool IsActing => isActing;
 
@@ -19,10 +20,17 @@ namespace Mod.ModHelper
 
         protected override void action()
         {
-            while (isActing)
+            int myToken = runToken;
+            while (isActing && runToken == myToken)
             {
                 update();
-                Thread.Sleep(Interval);
+                int remain = System.Math.Max(20, Interval);
+                while (remain > 0 && isActing && runToken == myToken)
+                {
+                    int step = remain > 100 ? 100 : remain;
+                    Thread.Sleep(step);
+                    remain -= step;
+                }
             }
         }
 
@@ -42,16 +50,13 @@ namespace Mod.ModHelper
                 isActing = !this.isActing;
             }
 
-            if (this.isActing = (bool)isActing)
+            bool target = (bool)isActing;
+            runToken++;
+            this.isActing = target;
+            if (target)
             {
-                performAction();
-            }
-            else
-            {
-                if (base.IsActing)
-                {
-                    threadAction.Abort();
-                }
+                // Cooperative start: runToken stops any previous sleeping worker safely on IL2CPP & Mono.
+                executeAction();
             }
         }
 

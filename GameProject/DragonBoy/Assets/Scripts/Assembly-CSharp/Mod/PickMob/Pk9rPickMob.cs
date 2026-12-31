@@ -118,15 +118,19 @@ namespace Mod.PickMob
         [ChatCommand("addi")]
         internal static void AddOrRemoveItemAutoPick(short id)
         {
+            ItemTemplate tpl = ItemTemplates.get(id);
+            string name = tpl != null ? tpl.name : ("Item #" + id);
             if (IdItemPicks.Contains(id))
             {
                 IdItemPicks.Remove(id);
-                GameScr.info1.addInfo(string.Format(Strings.pickMobAutoPickItemListRemoved, ItemTemplates.get(id).name, id) + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.pickMobAutoPickItemListRemoved, name, id) + '!', 0);
             }
             else
             {
                 IdItemPicks.Add(id);
-                GameScr.info1.addInfo(string.Format(Strings.pickMobAutoPickItemListAdded, ItemTemplates.get(id).name, id) + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.pickMobAutoPickItemListAdded, name, id) + '!', 0);
             }
         }
 
@@ -135,26 +139,31 @@ namespace Mod.PickMob
         {
             Mob mob = Char.myCharz().mobFocus;
             ItemMap itemMap = Char.myCharz().itemFocus;
-            if (mob != null)
+            if (mob != null && mob.getTemplate() != null)
                 AddOrRemoveMonsterTypeAutoAttack(mob.getTemplate().mobTemplateId);
-            else if (itemMap != null)
+            else if (itemMap != null && itemMap.template != null)
                 AddOrRemoveItemTypeAutoPick(itemMap.template.type);
-            else
+            else if (GameScr.info1 != null)
                 GameScr.info1.addInfo(Strings.pickMobPlsFocusOnMonsterOrItem + '!', 0);
         }
 
         [ChatCommand("addtm")]
         internal static void AddOrRemoveMonsterTypeAutoAttack(int type)
         {
+            bool hasTpl = Mob.arrMobTemplate != null && type >= 0 && type < Mob.arrMobTemplate.Length && Mob.arrMobTemplate[type] != null;
+            string name = hasTpl ? Mob.arrMobTemplate[type].name : ("Mob #" + type);
+            int tplId = hasTpl ? Mob.arrMobTemplate[type].mobTemplateId : type;
             if (TypeMobsTanSat.Contains(type))
             {
                 TypeMobsTanSat.Remove(type);
-                GameScr.info1.addInfo(string.Format(Strings.pickMobMonsterTypeRemoved, Mob.arrMobTemplate[type].name, Mob.arrMobTemplate[type].mobTemplateId) + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.pickMobMonsterTypeRemoved, name, tplId) + '!', 0);
             }
             else
             {
                 TypeMobsTanSat.Add(type);
-                GameScr.info1.addInfo(string.Format(Strings.pickMobMonsterTypeAdded, Mob.arrMobTemplate[type].name, Mob.arrMobTemplate[type].mobTemplateId) + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.pickMobMonsterTypeAdded, name, tplId) + '!', 0);
             }
         }
 
@@ -256,6 +265,8 @@ namespace Mod.PickMob
         [ChatCommand("skill")]
         internal static void ToggleSelectedSkillForSlaughter()
         {
+            if (Char.myCharz() == null || Char.myCharz().myskill == null || Char.myCharz().myskill.template == null)
+                return;
             SkillTemplate template = Char.myCharz().myskill.template;
             AddOrRemoveSkillAutoAttack(template.id);
         }
@@ -263,34 +274,57 @@ namespace Mod.PickMob
         [ChatCommand("skill")]
         internal static void AddOrRemoveSkillAutoAttack(int index)
         {
-            SkillTemplate template = Char.myCharz().nClass.skillTemplates[index - 1];
+            Char me = Char.myCharz();
+            if (me == null || me.nClass == null || me.nClass.skillTemplates == null)
+                return;
+            int idx = index - 1;
+            if (idx < 0 || idx >= me.nClass.skillTemplates.Length)
+                return;
+            SkillTemplate template = me.nClass.skillTemplates[idx];
+            if (template == null)
+                return;
             if (IdSkillsTanSat.Contains(template.id))
             {
                 IdSkillsTanSat.Remove(template.id);
-                GameScr.info1.addInfo(string.Format(Strings.pickMobSkillListRemoved, template.name, template.id) + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.pickMobSkillListRemoved, template.name, template.id) + '!', 0);
             }
             else
             {
                 IdSkillsTanSat.Add(template.id);
-                GameScr.info1.addInfo(string.Format(Strings.pickMobSkillListAdded, template.name, template.id) + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.pickMobSkillListAdded, template.name, template.id) + '!', 0);
             }
         }
 
         [ChatCommand("skillid")]
         internal static void AddOrRemoveSkillAutoAttack(sbyte id)
         {
-            SkillTemplate template = Char.myCharz().nClass.skillTemplates.FirstOrDefault(t => t.id == id);
+            Char me = Char.myCharz();
+            if (me == null || me.nClass == null || me.nClass.skillTemplates == null)
+                return;
+            SkillTemplate template = null;
+            for (int i = 0; i < me.nClass.skillTemplates.Length; i++)
+            {
+                if (me.nClass.skillTemplates[i] != null && me.nClass.skillTemplates[i].id == id)
+                {
+                    template = me.nClass.skillTemplates[i];
+                    break;
+                }
+            }
             if (template == null)
                 return;
             if (IdSkillsTanSat.Contains(id))
             {
                 IdSkillsTanSat.Remove(id);
-                GameScr.info1.addInfo(string.Format(Strings.pickMobSkillListRemoved, template.name, template.id) + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.pickMobSkillListRemoved, template.name, template.id) + '!', 0);
             }
             else
             {
                 IdSkillsTanSat.Add(id);
-                GameScr.info1.addInfo(string.Format(Strings.pickMobSkillListAdded, template.name, template.id) + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.pickMobSkillListAdded, template.name, template.id) + '!', 0);
             }
         }
 
@@ -299,41 +333,46 @@ namespace Mod.PickMob
         {
             IdSkillsTanSat.Clear();
             IdSkillsTanSat.AddRange(IdSkillsBase);
-            GameScr.info1.addInfo(Strings.pickMobSkillListResetToDefault + '!', 0);
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo(Strings.pickMobSkillListResetToDefault + '!', 0);
         }
 
         [ChatCommand("blocki")]
         internal static void BlockFocusedItem()
         {
-            ItemMap itemMap = Char.myCharz().itemFocus;
-            if (itemMap != null)
+            ItemMap itemMap = Char.myCharz() != null ? Char.myCharz().itemFocus : null;
+            if (itemMap != null && itemMap.template != null)
                 BlockItem(itemMap.template.id);
-            else
+            else if (GameScr.info1 != null)
                 GameScr.info1.addInfo(Strings.pickMobPlsFocusOnItem + '!', 0);
         }
 
         [ChatCommand("blockti")]
         internal static void BlockFocusedItemType()
         {
-            ItemMap itemMap = Char.myCharz().itemFocus;
-            if (itemMap != null)
+            ItemMap itemMap = Char.myCharz() != null ? Char.myCharz().itemFocus : null;
+            if (itemMap != null && itemMap.template != null)
                 BlockItemType(itemMap.template.type);
-            else
+            else if (GameScr.info1 != null)
                 GameScr.info1.addInfo(Strings.pickMobPlsFocusOnItem + '!', 0);
         }
 
         [ChatCommand("blocki")]
         internal static void BlockItem(short id)
         {
+            ItemTemplate tpl = ItemTemplates.get(id);
+            string name = tpl != null ? tpl.name : ("Item #" + id);
             if (IdItemBlocks.Contains(id))
             {
                 IdItemBlocks.Remove(id);
-                GameScr.info1.addInfo(string.Format(Strings.pickMobDontPickItemListAdded, ItemTemplates.get(id).name, id) + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.pickMobDontPickItemListRemoved, name, id) + '!', 0);
             }
             else
             {
                 IdItemBlocks.Add(id);
-                GameScr.info1.addInfo(string.Format(Strings.pickMobDontPickItemListRemoved, ItemTemplates.get(id).name, id) + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.pickMobDontPickItemListAdded, name, id) + '!', 0);
             }
         }
 
@@ -380,12 +419,12 @@ namespace Mod.PickMob
                 if (IdItemBlocks.Contains(id))
                 {
                     IdItemBlocks.Remove(id);
-                    GameScr.info1.addInfo($"Đã thêm vào danh sách không tự động nhặt item: {ItemTemplates.get(id).name}[{id}]", 0);
+                    GameScr.info1.addInfo($"Đã xoá khỏi danh sách không tự động nhặt item: {ItemTemplates.get(id).name}[{id}]", 0);
                 }
                 else
                 {
                     IdItemBlocks.Add(id);
-                    GameScr.info1.addInfo($"Đã xoá khỏi danh sách không tự động nhặt item: {ItemTemplates.get(id).name}[{id}]", 0);
+                    GameScr.info1.addInfo($"Đã thêm vào danh sách không tự động nhặt item: {ItemTemplates.get(id).name}[{id}]", 0);
                 }
             }
             else if (IsGetInfoChat<sbyte>(text, "addti"))
@@ -704,19 +743,32 @@ namespace Mod.PickMob
             menuBuilder.addItem(Strings.pickMobViewSkillList, new MenuAction(() =>
             {
                 string infoskill = Strings.pickMobSkillList + ": ";
-                foreach (sbyte skillid in IdSkillsTanSat)
+                Char me = Char.myCharz();
+                if (me != null && me.nClass != null && me.nClass.skillTemplates != null && IdSkillsTanSat.Count > 0)
                 {
-                    for (int i = 0; i < 8; i++)
+                    int added = 0;
+                    foreach (sbyte skillid in IdSkillsTanSat)
                     {
-                        SkillTemplate template = Char.myCharz().nClass.skillTemplates[i];
-                        if (template.id == skillid)
+                        for (int i = 0; i < me.nClass.skillTemplates.Length; i++)
                         {
-                            infoskill += $"{template.name} [{skillid}]";
-                            goto here;
+                            SkillTemplate template = me.nClass.skillTemplates[i];
+                            if (template != null && template.id == skillid)
+                            {
+                                if (added > 0)
+                                    infoskill += ", ";
+                                infoskill += $"{template.name} [{skillid}]";
+                                added++;
+                                break;
+                            }
                         }
                     }
+                    if (added == 0)
+                        infoskill += Strings.empty;
                 }
-            here:
+                else
+                {
+                    infoskill += Strings.empty;
+                }
                 GameCanvas.startOKDlg(infoskill);
             }));
             menuBuilder.start();

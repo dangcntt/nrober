@@ -82,9 +82,12 @@ namespace Mod.Auto
         {
             if (!IsRunning || TargetTemplateId < 0)
                 return;
-            if (GameCanvas.currentScreen != GameScr.gI() || Char.isLoadingMap)
+            if (GameCanvas.currentScreen != GameScr.gI() || !Session_ME.gI().isConnected())
+            {
+                Stop();
                 return;
-            if (!Session_ME.gI().isConnected())
+            }
+            if (Char.isLoadingMap)
                 return;
             Char me = Char.myCharz();
             if (me == null || me.IsCharDead() || me.arrItemBag == null)

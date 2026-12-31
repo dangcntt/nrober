@@ -40,27 +40,64 @@ namespace Mod.Auto
         static bool isPKKarinSama;
         static bool isPKT77;
         static int minPeans;
+        static int lastMapId = int.MinValue;
+        private static readonly MyVector reusableMobVec = new MyVector();
+        private static readonly MyVector reusableCharVec = new MyVector();
+        private static readonly MyVector reusableEmptyMobVec = new MyVector();
+        private static readonly MyVector reusableEmptyCharVec = new MyVector();
+
+        static bool IsTick(int baseTicks)
+        {
+            int interval = Math.Max(1, Mathf.RoundToInt(baseTicks * Time.timeScale));
+            return GameCanvas.gameTick % interval == 0;
+        }
 
         internal static void Update()
         {
+            bool connected = Session_ME.gI() != null && Session_ME.gI().isConnected();
+            if (!connected)
+            {
+                isPicking = false;
+                isHarvestingPean = false;
+                IsTanSat = false;
+                isPKKarinSama = false;
+                isPKT77 = false;
+                lastMapId = int.MinValue;
+                return;
+            }
+            if (lastMapId != int.MinValue && TileMap.mapID != lastMapId)
+            {
+                isPicking = false;
+                isPKKarinSama = false;
+                isPKT77 = false;
+            }
+            lastMapId = TileMap.mapID;
             if (!isEnabled || Char.myCharz() == null || Char.myCharz().taskMaint == null || Char.isLoadingMap || Time.timeScale <= 0f)
                 return;
             try
             {
                 if (Char.myCharz().taskMaint.taskId > 11)
                 {
-                    GameScr.info1.addInfo(Strings.completed + '!', 0);
+                    if (GameScr.info1 != null)
+                        GameScr.info1.addInfo(Strings.completed + '!', 0);
                     isEnabled = false;
                     return;
                 }
                 if (Char.myCharz().taskMaint.taskId < 9)
                 {
-                    for (int i = GameScr.vNpc.size() - 1; i >= 0; i--)
-                        if (string.IsNullOrEmpty(((Npc)GameScr.vNpc.elementAt(i)).template.name))
-                            GameScr.vNpc.removeElementAt(i);
-                    GameScr.vCharInMap.removeAllElements();
+                    if (GameScr.vNpc != null)
+                    {
+                        for (int i = GameScr.vNpc.size() - 1; i >= 0; i--)
+                        {
+                            Npc npc = GameScr.vNpc.elementAt(i) as Npc;
+                            if (npc != null && npc.template != null && string.IsNullOrEmpty(npc.template.name))
+                                GameScr.vNpc.removeElementAt(i);
+                        }
+                    }
+                    if (GameScr.vCharInMap != null)
+                        GameScr.vCharInMap.removeAllElements();
                 }
-                if (isNhapCodeTanThu && GameCanvas.gameTick % (60f * Time.timeScale) == 0f)
+                if (isNhapCodeTanThu && IsTick(60))
                 {
                     TField tField = new TField();
                     tField.setText("tan thu nro");
@@ -83,46 +120,50 @@ namespace Mod.Auto
                     lastTimeEatPean = mSystem.currentTimeMillis();
                     GameScr.gI().doUseHP();
                 }
-                if ((Char.myCharz().isDie || Char.myCharz().cHP <= 0) && GameCanvas.gameTick % (30f * Time.timeScale) == 0f)
+                if ((Char.myCharz().isDie || Char.myCharz().cHP <= 0) && IsTick(30))
                     Service.gI().returnTownFromDead();
                 if (TileMap.mapID == Char.myCharz().cgender + 21)
                 {
                     if (!isHarvestingPean && minPeans > 0 && GameScr.hpPotion < minPeans)
                         isHarvestingPean = true;
-                    if (GameScr.vItemMap.size() > 0)
+                    if (GameScr.vItemMap != null && GameScr.vItemMap.size() > 0)
                     {
-                        ItemMap itemMap = (ItemMap)GameScr.vItemMap.elementAt(0);
-                        if (mSystem.currentTimeMillis() - lastTimePickedItem >= 550)
+                        ItemMap itemMap = GameScr.vItemMap.elementAt(0) as ItemMap;
+                        if (itemMap != null && mSystem.currentTimeMillis() - lastTimePickedItem >= 550)
                         {
                             lastTimePickedItem = mSystem.currentTimeMillis();
                             Service.gI().pickItem(itemMap.itemMapID);
                         }
                     }
-                    if (minPeans <= 0)
+                    MagicTree tree = GameScr.gI() != null ? GameScr.gI().magicTree : null;
+                    if (tree != null)
                     {
-                        if (GameScr.gI().magicTree.currPeas == 0 || Char.myCharz().cgender == 1 && GameScr.hpPotion >= 30 || Char.myCharz().cgender != 1 && GameScr.hpPotion >= 20)
+                        if (minPeans <= 0)
+                        {
+                            if (tree.currPeas == 0 || Char.myCharz().cgender == 1 && GameScr.hpPotion >= 30 || Char.myCharz().cgender != 1 && GameScr.hpPotion >= 20)
+                                isHarvestingPean = false;
+                        }
+                        else if (GameScr.hpPotion >= minPeans)
                             isHarvestingPean = false;
+                        if (Char.myCharz().taskMaint.taskId >= 2 && tree.currPeas > 0 && (Char.myCharz().cgender == 1 && GameScr.hpPotion < 30 || Char.myCharz().cgender != 1 && GameScr.hpPotion < 20) && IsTick(30))
+                        {
+                            Service.gI().openMenu(4);
+                            Service.gI().confirmMenu(4, 0);
+                        }
+                        if (Char.myCharz().xu >= 5000 && tree.level == 1 && (tree.strInfo != LocalizedString.senzuTreeUpgrading || !tree.isUpdate) && IsTick(60))
+                        {
+                            Service.gI().openMenu(4);
+                            Service.gI().confirmMenu(4, 1);
+                            Service.gI().confirmMenu(5, 0);
+                            tree.strInfo = LocalizedString.senzuTreeUpgrading;
+                            tree.isUpdate = true;
+                            isHarvestingPean = false;
+                        }
                     }
-                    else if (GameScr.hpPotion >= minPeans)
-                        isHarvestingPean = false;
-                    if (Char.myCharz().taskMaint.taskId >= 2 && GameScr.gI().magicTree.currPeas > 0 && (Char.myCharz().cgender == 1 && GameScr.hpPotion < 30 || Char.myCharz().cgender != 1 && GameScr.hpPotion < 20) && GameCanvas.gameTick % (30f * Time.timeScale) == 0f)
-                    {
-                        Service.gI().openMenu(4);
-                        Service.gI().confirmMenu(4, 0);
-                    }
-                    if (Char.myCharz().xu >= 5000 && GameScr.gI().magicTree.level == 1 && (GameScr.gI().magicTree.strInfo != LocalizedString.senzuTreeUpgrading || !GameScr.gI().magicTree.isUpdate) && GameCanvas.gameTick % (60f * Time.timeScale) == 0f)
-                    {
-                        Service.gI().openMenu(4);
-                        Service.gI().confirmMenu(4, 1);
-                        Service.gI().confirmMenu(5, 0);
-                        GameScr.gI().magicTree.strInfo = LocalizedString.senzuTreeUpgrading;
-                        GameScr.gI().magicTree.isUpdate = true;
-                        isHarvestingPean = false;
-                    }
-                    if (GameCanvas.menu.showMenu)
+                    if (GameCanvas.menu != null && GameCanvas.menu.showMenu)
                         GameCanvas.menu.doCloseMenu();
                 }
-                if (!isNhapCodeTanThu && !isHarvestingPean && !isPicking && (int)Time.timeScale > 0 && GameCanvas.gameTick % (30 * (int)Time.timeScale) == 0 && Char.myCharz().cHP > 1 && !GameScr.gI().isBagFull() && Char.myCharz().taskMaint.taskId <= 11)
+                if (!isNhapCodeTanThu && !isHarvestingPean && !isPicking && IsTick(30) && Char.myCharz().cHP > 1 && !GameScr.gI().isBagFull() && Char.myCharz().taskMaint.taskId <= 11)
                     AutoNV();
                 if (Char.myCharz().taskMaint.taskId > 3 && Char.myCharz().taskMaint.taskId <= 11)
                     AutoPoint();
@@ -237,9 +278,10 @@ namespace Mod.Auto
             {
                 mySkill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
                 Char.myCharz().mobFocus = mob;
-                MyVector myVector = new MyVector();
-                myVector.addElement(mob);
-                Service.gI().sendPlayerAttack(myVector, new MyVector(), -1);
+                reusableMobVec.removeAllElements();
+                reusableEmptyCharVec.removeAllElements();
+                reusableMobVec.addElement(mob);
+                Service.gI().sendPlayerAttack(reusableMobVec, reusableEmptyCharVec, -1);
             }
         }
 
@@ -263,17 +305,21 @@ namespace Mod.Auto
                 }
                 else
                 {
-                    Npc npc = (Npc)GameScr.vNpc.elementAt(0);
+                    if (GameScr.vNpc == null || GameScr.vNpc.size() == 0)
+                        return;
+                    Npc npc = GameScr.vNpc.elementAt(0) as Npc;
+                    if (npc == null)
+                        return;
                     Utils.TeleportMyChar(npc.cx);
                     if (Res.distance(Char.myCharz().cx, Char.myCharz().cy, npc.cx, npc.cy)
                     <= 50)
                     {
-                        if (!GameCanvas.menu.showMenu)
+                        if (GameCanvas.menu == null || !GameCanvas.menu.showMenu)
                             Service.gI().openMenu(21);
-                        else
+                        else if (GameCanvas.menu.menuItems != null && GameCanvas.menu.menuItems.size() > 0)
                         {
-                            Command command = (Command)GameCanvas.menu.menuItems.elementAt(0);
-                            if (command.caption.Replace('\n', ' ').ToLower() == LocalizedString.free1hCharm)
+                            Command command = GameCanvas.menu.menuItems.elementAt(0) as Command;
+                            if (command != null && command.caption != null && command.caption.Replace('\n', ' ').ToLower() == LocalizedString.free1hCharm)
                                 Service.gI().confirmMenu(21, 0);
                             isNhanBua = true;
                         }
@@ -367,8 +413,11 @@ namespace Mod.Auto
         {
             if (TileMap.mapID >= 39 && TileMap.mapID <= 41)
             {
-                Waypoint waypoint = (Waypoint)TileMap.vGo.elementAt(0);
-                Utils.TeleportMyChar(waypoint.maxX - 20, waypoint.maxY);
+                if (TileMap.vGo == null || TileMap.vGo.size() == 0)
+                    return;
+                Waypoint waypoint = TileMap.vGo.elementAt(0) as Waypoint;
+                if (waypoint != null)
+                    Utils.TeleportMyChar(waypoint.maxX - 20, waypoint.maxY);
             }
             else if (TileMap.mapID >= 21 && TileMap.mapID <= 23)
             {
@@ -548,7 +597,7 @@ namespace Mod.Auto
             if (myMinHP != 30)
                 myMinHP = 30;
             if (myMinMP != 15)
-                myMinHP = 15;
+                myMinMP = 15;
             if (maxHPMob != 500)
                 maxHPMob = 500;
             if (minHPMob != 499)
@@ -619,7 +668,7 @@ namespace Mod.Auto
                     if (myMinHP != 45)
                         myMinHP = 45;
                     if (myMinMP != 15)
-                        myMinHP = 15;
+                        myMinMP = 15;
                     if (maxHPMob != 600)
                         maxHPMob = 600;
                     if (minHPMob != 599)
@@ -741,7 +790,7 @@ namespace Mod.Auto
                 {
                     if (Math.Abs(Char.myCharz().cx - 600) >= 20)
                         Utils.TeleportMyChar(600, 336);
-                    else if (Char.myCharz().currentMovePoint == null || (Char.myCharz().currentMovePoint.xEnd != 600 && Char.myCharz().currentMovePoint.yEnd != 10))
+                    else if (Char.myCharz().currentMovePoint == null || (Char.myCharz().currentMovePoint.xEnd != 600 || Char.myCharz().currentMovePoint.yEnd != 10))
                         Char.myCharz().currentMovePoint = new MovePoint(600, 10);
                 }
             }
@@ -761,7 +810,7 @@ namespace Mod.Auto
                 {
                     if (Math.Abs(Char.myCharz().cx - 600) >= 20)
                         Utils.TeleportMyChar(600, 336);
-                    else if (Char.myCharz().currentMovePoint == null || (Char.myCharz().currentMovePoint.xEnd != 600 && Char.myCharz().currentMovePoint.yEnd != 10))
+                    else if (Char.myCharz().currentMovePoint == null || (Char.myCharz().currentMovePoint.xEnd != 600 || Char.myCharz().currentMovePoint.yEnd != 10))
                         Char.myCharz().currentMovePoint = new MovePoint(600, 10);
                 }
                 else if (!XmapController.gI.IsActing)
@@ -810,7 +859,7 @@ namespace Mod.Auto
                     {
                         if (Math.Abs(Char.myCharz().cx - 600) >= 20)
                             Utils.TeleportMyChar(600, 336);
-                        else if (Char.myCharz().currentMovePoint == null || (Char.myCharz().currentMovePoint.xEnd != 600 && Char.myCharz().currentMovePoint.yEnd != 10))
+                        else if (Char.myCharz().currentMovePoint == null || (Char.myCharz().currentMovePoint.xEnd != 600 || Char.myCharz().currentMovePoint.yEnd != 10))
                             Char.myCharz().currentMovePoint = new MovePoint(600, 10);
                     }
                     else if (!XmapController.gI.IsActing)
@@ -821,7 +870,7 @@ namespace Mod.Auto
             {
                 if (TileMap.mapID == 46)
                 {
-                    if (Char.myCharz().currentMovePoint == null || (Char.myCharz().currentMovePoint.xEnd != 576 && Char.myCharz().currentMovePoint.yEnd != 552))
+                    if (Char.myCharz().currentMovePoint == null || (Char.myCharz().currentMovePoint.xEnd != 576 || Char.myCharz().currentMovePoint.yEnd != 552))
                         Char.myCharz().currentMovePoint = new MovePoint(576, 552);
                     isTeleT77 = true;
                 }
@@ -906,12 +955,12 @@ namespace Mod.Auto
             if (myMinMP != 20)
                 myMinMP = 20;
             Skill mySkill = Char.myCharz().myskill;
-            if (isPicking || mSystem.currentTimeMillis() - mySkill.lastTimeUseThisSkill <= mySkill.coolDown + 100L)
+            if (isPicking || mySkill == null || GameScr.vCharInMap == null || mSystem.currentTimeMillis() - mySkill.lastTimeUseThisSkill <= mySkill.coolDown + 100L)
                 return;
             for (int i = 0; i < GameScr.vCharInMap.size(); i++)
             {
-                Char ch = (Char)GameScr.vCharInMap.elementAt(i);
-                if (ch.cName != "Karin" || ch.cTypePk != 3)
+                Char ch = GameScr.vCharInMap.elementAt(i) as Char;
+                if (ch == null || ch.cName != "Karin" || ch.cTypePk != 3)
                     continue;
                 //Utils.DoDoubleClickToObj(ch);
                 Char.myCharz().cx = ch.cx + Res.random(-5, 5);
@@ -921,10 +970,12 @@ namespace Mod.Auto
                 {
                     mySkill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
                     Char.myCharz().charFocus = ch;
-                    MyVector myVector = new MyVector();
-                    myVector.addElement(ch);
-                    Service.gI().sendPlayerAttack(new MyVector(), myVector, -1);
+                    reusableEmptyMobVec.removeAllElements();
+                    reusableCharVec.removeAllElements();
+                    reusableCharVec.addElement(ch);
+                    Service.gI().sendPlayerAttack(reusableEmptyMobVec, reusableCharVec, -1);
                 }
+                break;
             }
         }
 
@@ -935,12 +986,12 @@ namespace Mod.Auto
             if (myMinMP != 20)
                 myMinMP = 20;
             Skill mySkill = Char.myCharz().myskill;
-            if (isPicking || mSystem.currentTimeMillis() - mySkill.lastTimeUseThisSkill <= mySkill.coolDown + 100L)
+            if (isPicking || mySkill == null || GameScr.vCharInMap == null || mSystem.currentTimeMillis() - mySkill.lastTimeUseThisSkill <= mySkill.coolDown + 100L)
                 return;
             for (int i = 0; i < GameScr.vCharInMap.size(); i++)
             {
-                Char ch = (Char)GameScr.vCharInMap.elementAt(i);
-                if (ch.cName != LocalizedString.mercenaryTao || ch.cTypePk != 3)
+                Char ch = GameScr.vCharInMap.elementAt(i) as Char;
+                if (ch == null || ch.cName != LocalizedString.mercenaryTao || ch.cTypePk != 3)
                     continue;
                 //Utils.DoDoubleClickToObj(ch);
                 Char.myCharz().cx = ch.cx + Res.random(-5, 5);
@@ -950,9 +1001,10 @@ namespace Mod.Auto
                 {
                     mySkill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
                     Char.myCharz().charFocus = ch;
-                    MyVector myVector = new MyVector();
-                    myVector.addElement(ch);
-                    Service.gI().sendPlayerAttack(new MyVector(), myVector, -1);
+                    reusableEmptyMobVec.removeAllElements();
+                    reusableCharVec.removeAllElements();
+                    reusableCharVec.addElement(ch);
+                    Service.gI().sendPlayerAttack(reusableEmptyMobVec, reusableCharVec, -1);
                 }
                 break;
             }

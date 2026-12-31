@@ -14,13 +14,10 @@ namespace Mod.Auto.AutoChat
         {
             if (!Session_ME.gI().isConnected())
                 return;
-            string filePath = Utils.PathAutoChat;
-            if (!File.Exists(filePath))
+            string msg = Setup.GetCachedMessage();
+            if (string.IsNullOrEmpty(msg))
                 return;
-            string[] lines = File.ReadAllLines(filePath);
-            if (lines.Length == 0 || string.IsNullOrEmpty(lines[0]))
-                return;
-            Service.gI().chat(lines[0]);
+            Service.gI().chat(msg);
         }
 
         [ChatCommand("openachat")]
@@ -33,7 +30,8 @@ namespace Mod.Auto.AutoChat
                     if (!gI.IsActing)
                     {
                         Setup.clearStringTrash();
-                        GameScr.info1.addInfo(Strings.autoChatDisabled+ '!', 0);
+                        if (GameScr.info1 != null)
+                            GameScr.info1.addInfo(Strings.autoChatDisabled + '!', 0);
                     }
                 }))
                 .addItem(Strings.inputContent, new MenuAction(() =>
@@ -50,9 +48,9 @@ namespace Mod.Auto.AutoChat
                 }))
                 .addItem(Strings.viewContent, new MenuAction(() =>
                 {
-                    using StreamReader reader = new StreamReader(Utils.PathAutoChat);
-                    // Đọc toàn bộ nội dung tệp tin và in ra
-                    string content = reader.ReadToEnd();
+                    if (!File.Exists(Utils.PathAutoChat))
+                        Setup.loadFile();
+                    string content = File.Exists(Utils.PathAutoChat) ? File.ReadAllText(Utils.PathAutoChat) : "";
                     GameCanvas.startOKDlg(Strings.autoChatContent + ":\n" + content);
                 })).start();
         }

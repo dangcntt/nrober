@@ -27,6 +27,36 @@ namespace Mod
 
         public string killer;
 
+        // Per-row display cache for zero-GC PaintListBosses
+        private string cachedPlainLine;
+        private string cachedRichLine;
+        private int cachedLineWidth;
+        private int cachedLineIndex = -1;
+        private long cachedLineSec = -1L;
+        private int cachedLineMapId = int.MinValue;
+        private bool cachedLineDied;
+        private bool cachedLineSameMap;
+        private bool cachedLineInMap;
+        private int cachedLineZoom = -1;
+        private string cachedLineKiller;
+        private string cachedLineMap;
+
+        private static readonly Regex GinyuRegex = new Regex(
+            "(Tiểu đội trưởng|(Captain|Kapten) Ginyu|Số [1-4]|Jeice|Burter|Recoome|Guldo)",
+            RegexOptions.Compiled);
+
+        private static bool IsNamekGinyuMap(int id) => id == 79 || id == 82 || id == 83;
+
+        private static void TrimBossList()
+        {
+            while (listBosses.Count > MAX_BOSS)
+            {
+                listBosses.RemoveAt(0);
+                if (lastBoss > 0) lastBoss--;
+                else lastBoss = -1;
+            }
+        }
+
         public static List<Boss> listBosses = new List<Boss>();
 
         public static bool isEnabled;
@@ -105,9 +135,11 @@ namespace Mod
 
         static int titleWidth;
 
+        static int cachedTitleZoom = -1;
+
         static int offsetX;
 
-        static readonly List<string> strBossHasBeenKilled = new List<string>()
+        static readonly string[] strBossHasBeenKilled = new string[]
         {
             " mọi người đều ngưỡng mộ.",
             " everyone admired.",
@@ -118,18 +150,6 @@ namespace Mod
             ": Đã tiêu diệt được ",
             ": defeated ",
             ": mengalahkan ",
-        };
-
-        static readonly List<string> strBossAppeared = new List<string>()
-        {
-            "BOSS ",
-            " vừa xuất hiện tại ",
-            " appear at ",
-            " muncul di ",
-            " khu vực ",
-            " zone ",
-            //Google translated: daerah, in-game menu: zona ???
-            " zona ",
         };
 
         Boss(string name, string map)
@@ -192,12 +212,13 @@ namespace Mod
                     listBosses.Add(incoming);
                 }
             }
-            while (listBosses.Count > MAX_BOSS)
-                listBosses.RemoveAt(0);
+            TrimBossList();
             getScrollBar(out int scrollBarWidth, out _, out _);
             if (listBosses.Count > MAX_BOSS_DISPLAY && offsetX == 0)
                 offsetX = scrollBarWidth;
         }
+
+        private static bool IsGinyuMemberName(string n) => !string.IsNullOrEmpty(n) && GinyuRegex.IsMatch(n);
 
         private void GetMapId(string name, string map)
         {
@@ -259,10 +280,20 @@ namespace Mod
             if (string.IsNullOrEmpty(chatVip))
                 return;
             string cleaned = chatVip.Trim().TrimStart('!').Trim();
-            if (strBossHasBeenKilled.Any(cleaned.Contains))
+            bool isKillMsg = false;
+            for (int k = 0; k < strBossHasBeenKilled.Length; k++)
+            {
+                if (cleaned.Contains(strBossHasBeenKilled[k]))
+                {
+                    isKillMsg = true;
+                    break;
+                }
+            }
+            if (isKillMsg)
             {
                 string work = cleaned;
-                strBossHasBeenKilled.ForEach(s => work = work.Replace(s, "|"));
+                for (int k = 0; k < strBossHasBeenKilled.Length; k++)
+                    work = work.Replace(strBossHasBeenKilled[k], "|");
                 string[] array = work.Split('|');
                 if (array.Length < 2)
                     return;
@@ -271,19 +302,19 @@ namespace Mod
                 if (string.IsNullOrEmpty(bossName))
                     return;
                 Boss boss = null;
-                try
+                for (int i = listBosses.Count - 1; i >= 0; i--)
                 {
-                    boss = listBosses.Last(b =>
+                    Boss b = listBosses[i];
+                    if (b == null)
+                        continue;
+                    if (IsNamekGinyuMap(b.mapId) && IsGinyuMemberName(b.name))
+                        continue;
+                    if (b.name == bossName && string.IsNullOrEmpty(b.killer))
                     {
-                        if (new int[] { 79, 82, 83 }.Contains(b.mapId))
-                        {
-                            if (Regex.IsMatch(b.name, "(Tiểu đội trưởng|(Captain|Kapten) Ginyu|Số [1-4]|Jeice|Burter|Recoome|Guldo)"))
-                                return false;
-                        }
-                        return b.name == bossName && string.IsNullOrEmpty(b.killer);
-                    });
+                        boss = b;
+                        break;
+                    }
                 }
-                catch (InvalidOperationException) { }
                 if (boss == null)
                 {
                     boss = new Boss(bossName, "");
@@ -291,8 +322,7 @@ namespace Mod
                 }
                 boss.isDied = true;
                 boss.killer = killerName;
-                if (listBosses.Count > MAX_BOSS)
-                    listBosses.RemoveAt(0);
+                TrimBossList();
             }
             else if (cleaned.StartsWith("BOSS ", StringComparison.OrdinalIgnoreCase))
             {
@@ -325,20 +355,20 @@ namespace Mod
                     }
                 }
                 Boss boss = null;
-                try
+                int mId = ResolveMapId(bossName, mapName);
+                bool skipGinyu = IsNamekGinyuMap(mId) && IsGinyuMemberName(bossName);
+                if (!skipGinyu)
                 {
-                    int mId = ResolveMapId(bossName, mapName);
-                    boss = listBosses.Last(b =>
+                    for (int i = listBosses.Count - 1; i >= 0; i--)
                     {
-                        if (new int[] { 79, 82, 83 }.Contains(mId))
+                        Boss b = listBosses[i];
+                        if (b != null && string.IsNullOrEmpty(b.map) && b.name == bossName)
                         {
-                            if (Regex.IsMatch(bossName, "(Tiểu đội trưởng|(Captain|Kapten) Ginyu|Số [1-4]|Jeice|Burter|Recoome|Guldo)"))
-                                return false;
+                            boss = b;
+                            break;
                         }
-                        return string.IsNullOrEmpty(b.map) && b.name == bossName;
-                    });
+                    }
                 }
-                catch (InvalidOperationException) { }
                 if (boss == null)
                 {
                     boss = new Boss(bossName, mapName);
@@ -356,8 +386,7 @@ namespace Mod
                 }
                 if (array.Length >= 3 && int.TryParse(array[2].Trim(), out int parsedZone))
                     boss.zoneId = parsedZone;
-                if (listBosses.Count > MAX_BOSS)
-                    listBosses.RemoveAt(0);
+                TrimBossList();
                 getScrollBar(out int scrollBarWidth, out _, out _);
                 if (listBosses.Count > MAX_BOSS_DISPLAY && offsetX == 0)
                     offsetX = scrollBarWidth;
@@ -449,6 +478,38 @@ namespace Mod
             return getSpaceOccupied();
         }
 
+        private void EnsureRowCache(int rowIndex, long elapsedSec, bool sameMap, bool inMap)
+        {
+            if (cachedLineZoom == mGraphics.zoomLevel
+                && cachedLineIndex == rowIndex
+                && cachedLineSec == elapsedSec
+                && cachedLineMapId == mapId
+                && cachedLineDied == isDied
+                && cachedLineSameMap == sameMap
+                && cachedLineInMap == inMap
+                && cachedLineKiller == killer
+                && cachedLineMap == map
+                && cachedPlainLine != null
+                && cachedRichLine != null)
+                return;
+
+            cachedLineZoom = mGraphics.zoomLevel;
+            cachedLineIndex = rowIndex;
+            cachedLineSec = elapsedSec;
+            cachedLineMapId = mapId;
+            cachedLineDied = isDied;
+            cachedLineSameMap = sameMap;
+            cachedLineInMap = inMap;
+            cachedLineKiller = killer;
+            cachedLineMap = map;
+
+            string prefix = (rowIndex + 1) + ". ";
+            cachedPlainLine = prefix + ToString();
+            cachedRichLine = prefix + ToString(true);
+            EnsureBossStyles();
+            cachedLineWidth = Utils.getWidth(cachedRowStyle, cachedPlainLine);
+        }
+
         static void PaintListBosses(mGraphics g)
         {
             int start = 0;
@@ -456,6 +517,7 @@ namespace Mod
                 start = listBosses.Count - MAX_BOSS_DISPLAY;
             offset = Mathf.Clamp(offset, 0, Math.Max(0, listBosses.Count - MAX_BOSS_DISPLAY));
             EnsureBossStyles();
+            long nowTicks = DateTime.Now.Ticks;
             for (int i = start - offset; i < listBosses.Count - offset; i++)
             {
                 if (i < 0 || i >= listBosses.Count)
@@ -463,8 +525,11 @@ namespace Mod
                 Boss boss = listBosses[i];
                 if (boss == null)
                     continue;
-                int length = Utils.getWidth(cachedRowStyle, $"{i + 1}. {boss}");
-                maxLength = Math.Max(length, maxLength);
+                long elapsedSec = boss.isDied ? -1L : Math.Max(0L, (nowTicks - boss.AppearTime.Ticks) / TimeSpan.TicksPerSecond);
+                bool sameMap = TileMap.mapID == boss.mapId;
+                bool inMap = sameMap && Utils.FindCharInMap(boss.name) != null;
+                boss.EnsureRowCache(i, elapsedSec, sameMap, inMap);
+                maxLength = Math.Max(boss.cachedLineWidth, maxLength);
             }
             FillBackground(g);
             int xDraw = GameCanvas.w - (x + offsetX) - maxLength;
@@ -487,7 +552,7 @@ namespace Mod
                 g.fillRect(xDraw, yDraw + 1, maxLength, 7);
                 if (GameCanvas.isMouseFocus(xDraw, yDraw, maxLength, 7))
                     CustomGraphics.fillRect(xDraw + 1, yDraw + 7, (maxLength - 2) * mGraphics.zoomLevel + 2, 1, Color.white);
-                g.drawString($"{i + 1}. {boss.ToString(true)}", -(x + offsetX), mGraphics.zoomLevel - 3 + yDraw, cachedRowStyle);
+                g.drawString(boss.cachedRichLine, -(x + offsetX), mGraphics.zoomLevel - 3 + yDraw, cachedRowStyle);
             }
         }
 
@@ -518,7 +583,11 @@ namespace Mod
             int w = maxLength + 5 + (scrollBarWidth > 0 ? (scrollBarWidth + 2) : 0);
             int h = distanceBetweenLines * Math.Min(MAX_BOSS_DISPLAY, listBosses.Count) + 7;
             EnsureBossStyles();
-            titleWidth = Utils.getWidth(cachedTitleStyle, LIST_BOSS);
+            if (cachedTitleZoom != mGraphics.zoomLevel || titleWidth == 0)
+            {
+                cachedTitleZoom = mGraphics.zoomLevel;
+                titleWidth = Utils.getWidth(cachedTitleStyle, LIST_BOSS);
+            }
             g.setColor(new Color(.2f, .2f, .2f, .7f));
             g.fillRect(GameCanvas.w - (x + offsetX) - titleWidth + scrollBarWidth, y - distanceBetweenLines, titleWidth, 8);
             if (GameCanvas.isMouseFocus(GameCanvas.w - (x + offsetX) - titleWidth + scrollBarWidth, y - distanceBetweenLines, titleWidth, 8))
@@ -639,12 +708,14 @@ namespace Mod
         {
             listBosses.RemoveAll(b => b == null || b.isDied);
             offset = 0;
+            lastBoss = -1;
         }
 
         public static void ClearAllBosses()
         {
             listBosses.Clear();
             offset = 0;
+            lastBoss = -1;
         }
 
         public static string FormatElapsed(Boss b)
@@ -662,7 +733,7 @@ namespace Mod
 
         public static void PaintBossLines(mGraphics g)
         {
-            if (!isDrawLine || g == null || GameScr.vCharInMap == null)
+            if (!isDrawLine || g == null || GameScr.vCharInMap == null || Session_ME.gI() == null || !Session_ME.gI().isConnected())
                 return;
             Char me = Char.myCharz();
             if (me == null)
@@ -831,7 +902,7 @@ namespace Mod
                                 break;
                             }
                         }
-                        if (boss.zoneId == TileMap.zoneID && j == GameScr.vCharInMap.size())
+                        if (boss.zoneId == TileMap.zoneID && !Char.ischangingMap && GameScr.vCharInMap.size() > 0 && j == GameScr.vCharInMap.size())
                             boss.isDied = true;
                     }
                 }
@@ -857,8 +928,7 @@ namespace Mod
                         if (!exists)
                         {
                             listBosses.Add(new Boss(ch.cName, TileMap.mapName ?? "", TileMap.mapID, TileMap.zoneID));
-                            if (listBosses.Count > MAX_BOSS)
-                                listBosses.RemoveAt(0);
+                            TrimBossList();
                         }
                     }
                 }

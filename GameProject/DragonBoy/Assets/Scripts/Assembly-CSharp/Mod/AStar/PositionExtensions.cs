@@ -1,5 +1,3 @@
-using System.Drawing;
-
 namespace Mod.AStar
 {
     public static class PositionExtensions

@@ -21,6 +21,7 @@ namespace Mod.Auto
 
         // Live calibration state per boss charID
         private static int trackedBossId = int.MinValue;
+        private static int trackedMapId = int.MinValue;
         private static int lastTrackedBossHp = -1;
         private static long lastOurAttackAtMs = 0L;
         private static long lastOurAttackRawDmg = 0L;
@@ -55,6 +56,7 @@ namespace Mod.Auto
         internal static void ResetCalibration()
         {
             trackedBossId = int.MinValue;
+            trackedMapId = int.MinValue;
             lastTrackedBossHp = -1;
             lastOurAttackAtMs = 0L;
             lastOurAttackRawDmg = 0L;
@@ -75,14 +77,16 @@ namespace Mod.Auto
             {
                 IsEnabled = false;
                 ResetCalibration();
-                GameScr.info1.addInfo("Auto KS Boss yêu cầu tài khoản đã kích hoạt (active = 1)!", 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Auto KS Boss yêu cầu tài khoản đã kích hoạt (active = 1)!", 0);
                 return;
             }
             if (IsEnabled == value)
                 return;
             IsEnabled = value;
             ResetCalibration();
-            GameScr.info1.addInfo("Auto KS Boss (1-Hit): " + (IsEnabled ? "BẬT" : "TẮT"), 0);
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo("Auto KS Boss (1-Hit): " + (IsEnabled ? "BẬT" : "TẮT"), 0);
         }
 
         [HotkeyCommand('q')]
@@ -99,7 +103,6 @@ namespace Mod.Auto
                 case 4:  // Đấm Galick
                 case 5:  // Antomic
                 case 9:  // Kaioken
-                case 11: // Makankosappo
                 case 17: // Liên hoàn
                     return true;
                 default:
@@ -252,16 +255,31 @@ namespace Mod.Auto
                 ResetCalibration();
                 return;
             }
+            if (Session_ME.gI() == null || !Session_ME.gI().isConnected())
+            {
+                ResetCalibration();
+                return;
+            }
             if (!(GameCanvas.currentScreen is GameScr) || Char.isLoadingMap || Char.ischangingMap)
                 return;
             Char me = Char.myCharz();
-            if (me == null || me.IsCharDead() || me.isCharge)
+            if (me == null || me.IsCharDead())
+            {
+                hudBossId = int.MinValue;
                 return;
+            }
+            if (me.isCharge || me.isFlyAndCharge || me.isStandAndCharge || me.isUseSkillAfterCharge
+                || me.isLockMove || me.isWaitMonkey)
+                return;
+
+            if (trackedMapId != int.MinValue && TileMap.mapID != trackedMapId)
+                ResetCalibration();
 
             Char boss = FindTargetBoss(me);
             if (boss == null)
             {
                 trackedBossId = int.MinValue;
+                trackedMapId = int.MinValue;
                 lastTrackedBossHp = -1;
                 lastComputedOneHit = 0L;
                 lastComputedHoldThreshold = 0L;
@@ -273,12 +291,21 @@ namespace Mod.Auto
             if (trackedBossId != boss.charID)
             {
                 trackedBossId = boss.charID;
+                trackedMapId = TileMap.mapID;
                 lastTrackedBossHp = boss.cHP;
                 calibratedDef = -1L;
                 calibratedHitCap = -1L;
                 lastOurAttackAtMs = 0L;
                 lastComputedOneHit = 0L;
                 lastComputedHoldThreshold = 0L;
+            }
+            else if (lastTrackedBossHp > 0 && boss.cHP > lastTrackedBossHp + (boss.cHPFull > 0 ? boss.cHPFull / 5 : 10000))
+            {
+                // Boss healed significantly (phase change) — recalibrate defense & hit cap
+                calibratedDef = -1L;
+                calibratedHitCap = -1L;
+                lastOurAttackAtMs = 0L;
+                lastTrackedBossHp = boss.cHP;
             }
             else if (lastTrackedBossHp > boss.cHP && boss.cHP > 0)
             {
@@ -349,7 +376,19 @@ namespace Mod.Auto
 
             int range = Math.Max(60, Math.Min(bestSkill.dx > 0 ? bestSkill.dx : 120, 140));
             if (Utils.Distance(me.cx, me.cy, boss.cx, boss.cy) > range)
-                Utils.TeleportMyChar(boss);
+            {
+                int tx = boss.cx + (me.cx <= boss.cx ? -24 : 24);
+                tx = Math.Max(24, Math.Min(Math.Max(24, TileMap.pxw - 24), tx));
+                int ty = boss.cy;
+                if (!boss.isFly)
+                {
+                    int gy = Utils.GetYGroundNear(tx, boss.cy);
+                    if (gy > 0 && gy < TileMap.pxh)
+                        ty = gy;
+                }
+                ty = Math.Max(24, Math.Min(Math.Max(24, TileMap.pxh - 24), ty));
+                Utils.TeleportMyChar(tx, ty);
+            }
 
             if (me.myskill != bestSkill && bestSkill.template != null)
             {

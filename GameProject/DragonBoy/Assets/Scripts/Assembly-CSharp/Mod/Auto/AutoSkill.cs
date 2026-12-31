@@ -19,7 +19,8 @@ namespace Mod.Auto
             if (shouldReviveDeadChars && Char.myCharz().cgender != CharGender.Namekian)
             {
                 targetMode = TargetMode.None;
-                GameScr.info1.addInfo(Strings.youAreNotNamekian + '!', 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(Strings.youAreNotNamekian + '!', 0);
             }
         }
 
@@ -30,9 +31,15 @@ namespace Mod.Auto
         {
             if (!shouldReviveDeadChars || GameCanvas.gameTick % Math.Max(1, Mathf.RoundToInt(30f * Time.timeScale)) != 0)
                 return;
+            Char me = Char.myCharz();
+            if (me == null || me.nClass == null || me.nClass.skillTemplates == null || me.nClass.skillTemplates.Length <= 2)
+                return;
+            if (me.isCharge || me.isFlyAndCharge || me.isStandAndCharge
+                || me.isUseSkillAfterCharge || me.isLockMove || me.isWaitMonkey)
+                return;
             var deadChar = getDeadCharInMap();
-            var skillRescue = Char.myCharz().getSkill(Char.myCharz().nClass.skillTemplates[2]);
-            if (deadChar == null || !skillRescue.CanUse())
+            var skillRescue = me.getSkill(me.nClass.skillTemplates[2]);
+            if (deadChar == null || skillRescue == null || !skillRescue.CanUse())
                 return;
             if (canHealChar(deadChar) && skillRescue.point <= 1)
                 useSkillOn(deadChar, skillRescue);
@@ -59,28 +66,41 @@ namespace Mod.Auto
 
         static Char getDeadCharInMap()
         {
+            if (GameScr.vCharInMap == null)
+                return null;
             int i = 0;
             for (; i < GameScr.vCharInMap.size(); i++)
             {
-                var ch = (Char)GameScr.vCharInMap.elementAt(i);
-                if (isValidTarget(ch) && ch.IsCharDead()) 
+                var ch = GameScr.vCharInMap.elementAt(i) as Char;
+                if (ch != null && isValidTarget(ch) && ch.IsCharDead())
                     return ch;
             }
-            if (i == GameScr.vCharInMap.size() && isValidTarget(Char.myCharz()) && Char.myCharz().IsCharDead())
-                return Char.myCharz();
+            Char me = Char.myCharz();
+            if (me != null && isValidTarget(me) && me.IsCharDead())
+                return me;
             return null;
         }
 
-        static bool canHealChar(Char ch) => ch.cFlag == Char.myCharz().cFlag;
+        static bool canHealChar(Char ch) => ch != null && Char.myCharz() != null && ch.cFlag == Char.myCharz().cFlag;
 
         static void useSkillOn(Char c, Skill skill)
         {
-            Service.gI().selectSkill(skill.template.id);
+            Char me = Char.myCharz();
+            if (me == null || c == null || skill == null || skill.template == null)
+                return;
+            Skill prev = me.myskill;
+            if (prev != skill)
+                Service.gI().selectSkill(skill.template.id);
             reusableEmptyMobVec.removeAllElements();
             reusableCharVec.removeAllElements();
             reusableCharVec.addElement(c);
             Service.gI().sendPlayerAttack(reusableEmptyMobVec, reusableCharVec, -1);
             skill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
+            if (prev != null && prev != skill && prev.template != null)
+            {
+                Service.gI().selectSkill(prev.template.id);
+                me.myskill = prev;
+            }
         }
 
         internal enum TargetMode

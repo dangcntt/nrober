@@ -18,10 +18,13 @@ namespace Mod.Auto
         static int lastY;
         static bool lastPickMobState;
         static int removeAttempts;
+        static long lastOpenShopMenuMs;
 
         internal static void Update()
         {
             if (!isEnabled || Char.myCharz() == null || Char.isLoadingMap || Char.myCharz().arrItemBag == null)
+                return;
+            if (!Session_ME.gI().isConnected() || GameCanvas.currentScreen != GameScr.gI() || Char.myCharz().IsCharDead())
                 return;
             if (mSystem.currentTimeMillis() - lastTimeUpdate <= 750)
                 return;
@@ -93,7 +96,7 @@ namespace Mod.Auto
                 Utils.TeleportMyChar(94, 336);
             else if (Char.myCharz().cgender == 1 && Utils.Distance(Char.myCharz().cx, Char.myCharz().cy, 638, 336) > 15)
                 Utils.TeleportMyChar(638, 336);
-            else if (Char.myCharz().arrItemBox != null && GameCanvas.panel.hasUse >= Char.myCharz().arrItemBox.Length)
+            else if (Char.myCharz().arrItemBox != null && GameCanvas.panel != null && GameCanvas.panel.hasUse >= Char.myCharz().arrItemBox.Length)
             {
                 GameCanvas.startOKDlg(Strings.autoSellTrashItemsBoxFull + '!');
                 //isEnabled = false;
@@ -153,8 +156,15 @@ namespace Mod.Auto
                     return;
                 }
             }
-            if (!GameCanvas.panel.isShow)
-                Service.gI().openMenu(16);
+            if (GameCanvas.panel == null || !GameCanvas.panel.isShow)
+            {
+                long now = mSystem.currentTimeMillis();
+                if (now - lastOpenShopMenuMs >= 2000L)
+                {
+                    lastOpenShopMenuMs = now;
+                    Service.gI().openMenu(16);
+                }
+            }
             else if (GameCanvas.currentDialog != null && lastRemoveItemIndex > -1)
             {
                 Service.gI().saleItem(1, 1, (short)lastRemoveItemIndex);
@@ -165,10 +175,11 @@ namespace Mod.Auto
                 int i = Char.myCharz().arrItemBag.Length - 1;
                 if (lastRemoveItemIndex != -1)
                     i = lastRemoveItemIndex;
+                bool advanceNextStep = false;
                 for (; i >= 0; i--)
                 {
                     Item item = Char.myCharz().arrItemBag[i];
-                    if (item != null && !ShouldKeepItem(item))
+                    if (item != null && item.template != null && !ShouldKeepItem(item))
                     {
                         Service.gI().saleItem(0, 1, (short)i);
                         if (i == lastRemoveItemIndex)
@@ -176,13 +187,19 @@ namespace Mod.Auto
                         else
                             removeAttempts = 0;
                         if (removeAttempts >= 5)
-                            lastRemoveItemIndex = i - 1;
-                        else 
+                        {
+                            removeAttempts = 0;
+                            if (i == 0)
+                                advanceNextStep = true;
+                            else
+                                lastRemoveItemIndex = i - 1;
+                        }
+                        else
                             lastRemoveItemIndex = i;
                         break;
                     }
                 }
-                if (i < 0)
+                if (i < 0 || advanceNextStep)
                 {
                     GameCanvas.panel?.hide();
                     GameCanvas.panel2?.hide();
@@ -208,10 +225,11 @@ namespace Mod.Auto
             int i = Char.myCharz().arrItemBag.Length - 1;
             if (lastRemoveItemIndex != -1)
                 i = lastRemoveItemIndex;
+            bool advanceNextStep = false;
             for (; i >= 0; i--)
             {
                 Item item = Char.myCharz().arrItemBag[i];
-                if (item != null && !ShouldKeepItem(item))
+                if (item != null && item.template != null && !ShouldKeepItem(item))
                 {
                     Service.gI().useItem(1, 1, (sbyte)i, -1);
                     if (i == lastRemoveItemIndex)
@@ -219,13 +237,19 @@ namespace Mod.Auto
                     else
                         removeAttempts = 0;
                     if (removeAttempts >= 5)
-                        lastRemoveItemIndex = i - 1;
+                    {
+                        removeAttempts = 0;
+                        if (i == 0)
+                            advanceNextStep = true;
+                        else
+                            lastRemoveItemIndex = i - 1;
+                    }
                     else
                         lastRemoveItemIndex = i;
                     break;
                 }
             }
-            if (i < 0)
+            if (i < 0 || advanceNextStep)
             {
                 removeAttempts = 0;
                 lastRemoveItemIndex = -1;

@@ -66,7 +66,7 @@ namespace Mod.Set
                     return false;
                 var currentTabName = GameCanvas.panel.currentTabName;
                 //HACK: Đoạn dưới currentTabName bị IndexOutOfRangeException, fix tạm bằng check length
-                if (currentTabName == null || currentTabName.Length == 0 || currentTabName[0].Length < 2)
+                if (currentTabName == null || currentTabName.Length == 0 || currentTabName[0] == null || currentTabName[0].Length < 2)
                     return false;
                 if (currentTabName.Length != Math.Min(4, setDos.Count + 1))
                     return false;
@@ -160,51 +160,72 @@ namespace Mod.Set
             }
         }
 
-        internal bool HasItem(Item item) => item != null && items.Any(i => i.fullName == item.GetFullInfo());
+        internal bool HasItem(Item item)
+        {
+            if (item == null || item.template == null)
+                return false;
+            string info = item.GetFullInfo();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i] != null && items[i].fullName == info)
+                    return true;
+            }
+            return false;
+        }
 
-        internal bool CanWearForMe() => !items.Any(i => i.gender != -1 && i.gender != Char.myCharz().cgender);
+        internal bool CanWearForMe()
+        {
+            Char me = Char.myCharz();
+            if (me == null)
+                return false;
+            int g = me.cgender;
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemSet it = items[i];
+                if (it != null && it.gender != -1 && it.gender != g)
+                    return false;
+            }
+            return true;
+        }
 
-        internal bool CanWearForPet() => !items.Where(i => i.type < 6).Any(i => i.gender != -1 && i.gender != Utils.GetPetGender());
+        internal bool CanWearForPet()
+        {
+            int g = Utils.GetPetGender();
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemSet it = items[i];
+                if (it != null && it.type < 6 && it.gender != -1 && it.gender != g)
+                    return false;
+            }
+            return true;
+        }
 
         internal void Wear()
         {
             if (!CanWearForMe())
             {
-                GameScr.info1.addInfo("Set có chứa đồ khác hệ!", 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Set có chứa đồ khác hệ!", 0);
                 return;
             }
+            ItemSet[] snapshot = items.ToArray();
             new Thread(() =>
             {
-                while (true)
+                const int MAX_ROUNDS = 3;
+                for (int round = 0; round < MAX_ROUNDS; round++)
                 {
-                    DateTime now = DateTime.Now;
-                    foreach (ItemSet item in items)
+                    bool anyDispatched = false;
+                    foreach (ItemSet item in snapshot)
                     {
-                        if (GetItem(item))
-                            Thread.Sleep(100);
+                        if (GetItem(item, 4))
+                        {
+                            anyDispatched = true;
+                            Thread.Sleep(150);
+                        }
                     }
-                    //if (GetItem(itemAo.fullName, 0))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemQuan.fullName, 1))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemGang.fullName, 2))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemGiay.fullName, 3))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemRada.fullName, 4))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemCaiTrang.fullName, 5))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemGiapLuyenTap.fullName, 6))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemThu8.fullName, 7))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemDeoLung.fullName, 8))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemBay.fullName, 9))
-                    //    Thread.Sleep(100);
-                    if (DateTime.Now.Subtract(now).TotalMilliseconds < 50)
+                    if (!anyDispatched)
                         break;
+                    Thread.Sleep(250);
                 }
             })
             {
@@ -216,33 +237,28 @@ namespace Mod.Set
         {
             if (!CanWearForPet())
             {
-                GameScr.info1.addInfo("Set có chứa đồ khác hệ của đệ tử!", 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Set có chứa đồ khác hệ của đệ tử!", 0);
                 return;
             }
+            ItemSet[] snapshot = items.Where(i => i != null && i.type < 6).ToArray();
             new Thread(() =>
             {
-                while (true)
+                const int MAX_ROUNDS = 3;
+                for (int round = 0; round < MAX_ROUNDS; round++)
                 {
-                    DateTime now = DateTime.Now;
-                    foreach (ItemSet item in items.Where(i => i.type < 6))
+                    bool anyDispatched = false;
+                    foreach (ItemSet item in snapshot)
                     {
-                        if (GetItem(item))
-                            Thread.Sleep(100);
+                        if (GetItem(item, 6))
+                        {
+                            anyDispatched = true;
+                            Thread.Sleep(150);
+                        }
                     }
-                    //if (GetItem(itemAo.fullName, 0, 6))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemQuan.fullName, 1, 6))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemGang.fullName, 2, 6))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemGiay.fullName, 3, 6))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemRada.fullName, 4, 6))
-                    //    Thread.Sleep(100);
-                    //if (GetItem(itemCaiTrang.fullName, 5, 6))
-                    //    Thread.Sleep(100);
-                    if (DateTime.Now.Subtract(now).TotalMilliseconds < 50)
+                    if (!anyDispatched)
                         break;
+                    Thread.Sleep(250);
                 }
             })
             {
@@ -252,27 +268,34 @@ namespace Mod.Set
 
         internal static bool GetItem(ItemSet itemSet, sbyte type = 4)
         {
-            if (string.IsNullOrEmpty(itemSet.fullName))
+            if (itemSet == null || string.IsNullOrEmpty(itemSet.fullName))
+                return false;
+            Char me = Char.myCharz();
+            if (me == null || me.arrItemBag == null)
                 return false;
             Char ch;
-            if (type == 6)
-                ch = Char.myCharz();
-            else if (type == 4)
+            if (type == 4)
+                ch = me;
+            else if (type == 6)
                 ch = Char.myPetz();
-            else 
+            else
                 throw new ArgumentOutOfRangeException(nameof(type));
+            if (ch == null || ch.arrItemBody == null)
+                return false;
             for (int i = 0; i < ch.arrItemBody.Length; i++)
             {
-                if (ch.arrItemBody[i] != null && itemSet.fullName == ch.arrItemBody[i].GetFullInfo())
+                Item equipped = ch.arrItemBody[i];
+                if (equipped != null && equipped.template != null && itemSet.fullName == equipped.GetFullInfo())
                     return false;
             }
-            Item[] arrItemBag = Char.myCharz().arrItemBag.Where(i => i != null && i.isTypeBody()).ToArray();
-            for (int i = 0; i < arrItemBag.Length; i++)
+            Item[] bag = me.arrItemBag;
+            for (int i = 0; i < bag.Length; i++)
             {
-                Item item = arrItemBag[i];
-                if (itemSet.fullName == item.GetFullInfo())
+                Item item = bag[i];
+                if (item != null && item.template != null && item.isTypeBody() && itemSet.fullName == item.GetFullInfo())
                 {
-                    MainThreadDispatcher.Dispatch(() => Service.gI().getItem(type, (sbyte)item.indexUI));
+                    sbyte idx = (sbyte)item.indexUI;
+                    MainThreadDispatcher.Dispatch(() => Service.gI().getItem(type, idx));
                     return true;
                 }
             }
@@ -281,29 +304,19 @@ namespace Mod.Set
 
         internal static string GetSetItems(SetDo set)
         {
-            //string result = "";
-            //if (set.itemAo != null && !string.IsNullOrEmpty(set.itemAo.name))
-            //    result += set.itemAo.name + ", ";
-            //if (set.itemQuan != null && !string.IsNullOrEmpty(set.itemQuan.name))
-            //    result += set.itemQuan.name + ", ";
-            //if (set.itemGang != null && !string.IsNullOrEmpty(set.itemGang.name))
-            //    result += set.itemGang.name + ", ";
-            //if (set.itemGiay != null && !string.IsNullOrEmpty(set.itemGiay.name))
-            //    result += set.itemGiay.name + ", ";
-            //if (set.itemRada != null && !string.IsNullOrEmpty(set.itemRada.name))
-            //    result += set.itemRada.name + ", ";
-            //if (set.itemCaiTrang != null && !string.IsNullOrEmpty(set.itemCaiTrang.name))
-            //    result += set.itemCaiTrang.name + ", ";
-            //if (set.itemGiapLuyenTap != null && !string.IsNullOrEmpty(set.itemGiapLuyenTap.name))
-            //    result += set.itemGiapLuyenTap.name + ", ";
-            //if (set.itemThu8 != null && !string.IsNullOrEmpty(set.itemThu8.name))
-            //    result += set.itemThu8.name + ", ";
-            //if (set.itemDeoLung != null && !string.IsNullOrEmpty(set.itemDeoLung.name))
-            //    result += set.itemDeoLung.name + ", ";
-            //if (set.itemBay != null && !string.IsNullOrEmpty(set.itemBay.name))
-            //    result += set.itemBay.name + ", ";
-            //return result.TrimEnd(' ').TrimEnd(',');
-            return string.Join(", ", set.items.Select(i => i.name)).TrimEnd(' ').TrimEnd(',');
+            if (set == null || set.items == null || set.items.Count == 0)
+                return "";
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < set.items.Count; i++)
+            {
+                ItemSet it = set.items[i];
+                if (it == null || string.IsNullOrEmpty(it.name))
+                    continue;
+                if (sb.Length > 0)
+                    sb.Append(", ");
+                sb.Append(it.name);
+            }
+            return sb.ToString();
         }
 
         [ChatCommand("set"), HotkeyCommand('`')]
@@ -423,6 +436,8 @@ namespace Mod.Set
                             item = arrItemBag[i - arrItemBody.Length];
                         else if (isItemPetBody)
                             item = arrItemBodyPet[i - arrItemBody.Length - arrItemBag.Length];
+                        if (item == null || item.template == null)
+                            continue;
                         if (isItemBody)
                             g.setColor((i != GameCanvas.panel.selected) ? 15196114 : 16383818);
                         else if (isItemPetBody)
@@ -772,9 +787,16 @@ namespace Mod.Set
         {
             try
             {
-                setDos = JsonConvert.DeserializeObject<List<SetDo>>(Utils.LoadDataString($"setdo_{Utils.username}_{Utils.server["ip"]}_{Utils.server["port"]}"));
+                string json = Utils.LoadDataString($"setdo_{Utils.username}_{Utils.server["ip"]}_{Utils.server["port"]}");
+                setDos = !string.IsNullOrEmpty(json)
+                    ? (JsonConvert.DeserializeObject<List<SetDo>>(json) ?? new List<SetDo>())
+                    : new List<SetDo>();
             }
-            catch { }
+            catch
+            {
+                if (setDos == null)
+                    setDos = new List<SetDo>();
+            }
         }
 
         internal static void SaveData()
@@ -804,9 +826,11 @@ namespace Mod.Set
 
         static int getItemCount()
         {
-            arrItemBody = Char.myCharz().arrItemBody.Where(i => i != null && i.isTypeBody()).ToArray();
-            arrItemBag = Char.myCharz().arrItemBag.Where(i => i != null && i.isTypeBody()).ToArray();
-            arrItemBodyPet = Char.myPetz().arrItemBody.Where(i => i != null && i.isTypeBody()).ToArray();
+            Char me = Char.myCharz();
+            Char pet = Char.myPetz();
+            arrItemBody = (me != null && me.arrItemBody != null) ? me.arrItemBody.Where(i => i != null && i.isTypeBody()).ToArray() : new Item[0];
+            arrItemBag = (me != null && me.arrItemBag != null) ? me.arrItemBag.Where(i => i != null && i.isTypeBody()).ToArray() : new Item[0];
+            arrItemBodyPet = (pet != null && pet.arrItemBody != null) ? pet.arrItemBody.Where(i => i != null && i.isTypeBody()).ToArray() : new Item[0];
             return arrItemBody.Length + arrItemBag.Length + arrItemBodyPet.Length;
         }
 

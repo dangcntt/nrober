@@ -17,6 +17,7 @@ namespace Mod.PickMob
         private static int stuckY = int.MinValue;
         private static long stuckSinceMs;
         private static long lastTdltUseMs;
+        private static int lastMapId = int.MinValue;
         private static readonly MyVector reusableMobVec = new MyVector();
         private static readonly MyVector reusableEmptyCharVec = new MyVector();
 
@@ -45,10 +46,29 @@ namespace Mod.PickMob
             IsPickingItems = false;
             ItemPicks.Clear();
             IndexItemPick = 0;
+            stuckSinceMs = 0L;
+            stuckX = int.MinValue;
+            stuckY = int.MinValue;
+            IsWait = false;
         }
 
         public static void Update()
         {
+            bool connected = Session_ME.gI() != null && Session_ME.gI().isConnected();
+            if (!connected || (lastMapId != int.MinValue && TileMap.mapID != lastMapId))
+            {
+                ResetPickState();
+                ItemPickHistory.FlushIfDirty(true);
+                lastMapId = connected ? TileMap.mapID : int.MinValue;
+                if (!connected)
+                    return;
+            }
+            else
+            {
+                lastMapId = TileMap.mapID;
+                ItemPickHistory.FlushIfDirty();
+            }
+
             if (IsWaiting())
                 return;
 
@@ -238,7 +258,7 @@ namespace Mod.PickMob
                                     if (isFly)
                                     {
                                         if (Math.Abs(Char.myCharz().cx - mobFocus.x) > 70)
-                                            Move(mobFocus.x, Utils.GetYGround(mobFocus.x));
+                                            Move(mobFocus.x, Utils.GetYGroundNear(mobFocus.x, mobFocus.y));
                                         else
                                         {
                                             Char.myCharz().currentMovePoint = null;
@@ -365,7 +385,7 @@ namespace Mod.PickMob
                 return;
             }
             GetPointYsdMax(myChar.cx, x, out int vx, out int vy);
-            if (vy >= y || (vy >= myChar.cy && (myChar.statusMe == 2 || myChar.statusMe == 1)))
+            if (vx < 0 || vy < 0 || vy >= y || vy >= TileMap.pxh || (vy >= myChar.cy && (myChar.statusMe == 2 || myChar.statusMe == 1)))
             {
                 vx = x;
                 vy = y;
@@ -375,7 +395,7 @@ namespace Mod.PickMob
 
         private static int FindDropEdgeX(int startX, int belowY, int targetX)
         {
-            int maxDist = 240;
+            int maxDist = 384;
             for (int d = 24; d <= maxDist; d += 24)
             {
                 int first = (targetX >= startX) ? startX + d : startX - d;
@@ -452,9 +472,13 @@ namespace Mod.PickMob
             int d;
             int dmin = int.MaxValue;
             Char myChar = Char.myCharz();
+            if (myChar == null || GameScr.vMob == null)
+                return null;
             for (int i = 0; i < GameScr.vMob.size(); i++)
             {
                 Mob mob = (Mob)GameScr.vMob.elementAt(i);
+                if (mob == null)
+                    continue;
                 d = (mob.xFirst - myChar.cx) * (mob.xFirst - myChar.cx) + (mob.yFirst - myChar.cy) * (mob.yFirst - myChar.cy);
                 if (IsMobTanSat(mob) && d < dmin)
                 {
@@ -467,11 +491,15 @@ namespace Mod.PickMob
 
         private static Mob GetMobNext()
         {
+            if (GameScr.vMob == null)
+                return null;
             Mob mobTmin = null;
             long tmin = mSystem.currentTimeMillis();
             for (int i = 0; i < GameScr.vMob.size(); i++)
             {
                 Mob mob = (Mob)GameScr.vMob.elementAt(i);
+                if (mob == null)
+                    continue;
                 if (IsMobNext(mob) && mob.lastTimeDie < tmin)
                 {
                     mobTmin = mob;
@@ -483,7 +511,7 @@ namespace Mod.PickMob
 
         private static bool IsMobTanSat(Mob mob)
         {
-            if (mob.status == 0 || mob.status == 1 || mob.hp <= 0 || mob.isMobMe)
+            if (mob == null || mob.status == 0 || mob.status == 1 || mob.hp <= 0 || mob.isMobMe)
                 return false;
 
             bool checkNeSieuQuai = Pk9rPickMob.IsNeSieuQuai && !ItemTime.isExistItem(ID_ICON_ITEM_TDLT);
@@ -644,6 +672,8 @@ namespace Mod.PickMob
 
         private static int GetManaUseSkill(Skill skill)
         {
+            if (skill == null || skill.template == null)
+                return int.MaxValue;
             if (skill.template.manaUseType == 2)
                 return 1;
             else if (skill.template.manaUseType == 1)
@@ -683,7 +713,7 @@ namespace Mod.PickMob
                 for (int i = xEnd; i < xStart; i += 24)
                 {
                     int ysd = GetYsd(i);
-                    if (ysd < ysdMin)
+                    if (ysd >= 0 && ysd < ysdMin)
                     {
                         ysdMin = ysd;
                         x = i;
@@ -695,7 +725,7 @@ namespace Mod.PickMob
                 for (int i = xEnd; i > xStart; i -= 24)
                 {
                     int ysd = GetYsd(i);
-                    if (ysd < ysdMin)
+                    if (ysd >= 0 && ysd < ysdMin)
                     {
                         ysdMin = ysd;
                         x = i;

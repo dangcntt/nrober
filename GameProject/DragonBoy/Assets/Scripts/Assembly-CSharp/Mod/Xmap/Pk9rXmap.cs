@@ -269,6 +269,37 @@ namespace Mod.Xmap
                 pendingLabelNpcId = -1;
                 pendingLabelMapTo = -1;
                 pendingLabelOpenedAtMs = 0L;
+                if (GameCanvas.menu != null && GameCanvas.menu.showMenu)
+                    GameCanvas.menu.doCloseMenu();
+                XmapController.finishXmap();
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Không tìm thấy tùy chọn tới Map " + mapNext.to + " (có thể đang bị khóa)!", 0);
+                return;
+            }
+            // Osin (44) map 52 -> 165 requires Bình hút năng lượng (#1795) in bag for select=1 menu slot.
+            if (npcId == 44 && TileMap.mapID == 52 && mapNext.to == 165)
+            {
+                bool hasEnergyJar = false;
+                Char me = Char.myCharz();
+                if (me != null && me.arrItemBag != null)
+                {
+                    for (int i = 0; i < me.arrItemBag.Length; i++)
+                    {
+                        Item it = me.arrItemBag[i];
+                        if (it != null && it.template != null && it.template.id == 1795 && it.quantity > 0)
+                        {
+                            hasEnergyJar = true;
+                            break;
+                        }
+                    }
+                }
+                if (!hasEnergyJar)
+                {
+                    XmapController.finishXmap();
+                    if (GameScr.info1 != null)
+                        GameScr.info1.addInfo("Cần có Bình hút năng lượng (#1795) để tới Sa mạc hoang vu!", 0);
+                    return;
+                }
             }
             Service.gI().openMenu(npcId);
             for (int i = 1; i < mapNext.info.Length; i++)
@@ -282,6 +313,15 @@ namespace Mod.Xmap
         private static int pendingLabelNpcId = -1;
         private static int pendingLabelMapTo = -1;
         private static long pendingLabelOpenedAtMs = 0L;
+
+        internal static void ResetPendingState()
+        {
+            pendingLabelNpcId = -1;
+            pendingLabelMapTo = -1;
+            pendingLabelOpenedAtMs = 0L;
+            isChangingMap = false;
+            isMovingMyChar = false;
+        }
 
         internal static void NextMapNpcPanel(MapNext mapNext)
         {
@@ -360,10 +400,11 @@ namespace Mod.Xmap
                             XmapController.finishXmap();
                             GameScr.info1.addInfo(Strings.xmapCantFindWay, 0);
                             isMovingMyChar = false;
+                            return;
                         }
                         while (path.Count > 0)
                         {
-                            if (!XmapController.gI.IsActing)
+                            if (!XmapController.gI.IsActing || Char.myCharz() == null)
                                 break;
                             if (mSystem.currentTimeMillis() - startTime > aStarTimeout * 1000)
                             {
@@ -377,7 +418,7 @@ namespace Mod.Xmap
                             Char.myCharz().currentMovePoint = new MovePoint(xEnd, yEnd);
                             while (Utils.Distance(Char.myCharz().cx, Char.myCharz().cy, xEnd, yEnd) > size * 2)
                             {
-                                if (!XmapController.gI.IsActing)
+                                if (!XmapController.gI.IsActing || Char.myCharz() == null)
                                     break;
                                 if (mSystem.currentTimeMillis() - startTime > aStarTimeout * 1000)
                                 {
@@ -392,7 +433,7 @@ namespace Mod.Xmap
                                         yEnd = tile.y * size + random.Next(size / -2, size / 2);
                                         sleep = 0;
                                     }
-                                    if (Char.myCharz().currentMovePoint == null || Char.myCharz().currentMovePoint.xEnd != xEnd || Char.myCharz().currentMovePoint.yEnd != tile.y * size + yEnd)
+                                    if (Char.myCharz().currentMovePoint == null || Char.myCharz().currentMovePoint.xEnd != xEnd || Char.myCharz().currentMovePoint.yEnd != yEnd)
                                         Char.myCharz().currentMovePoint = new MovePoint(xEnd, yEnd);
                                 }
                                 Thread.Sleep(100);
@@ -493,14 +534,16 @@ namespace Mod.Xmap
                                         sleep = 0;
                                         break;
                                     }
-                                    if (Char.myCharz().currentMovePoint == null || Char.myCharz().currentMovePoint.xEnd != xEnd || Char.myCharz().currentMovePoint.yEnd != tile.y * size + yEnd)
+                                    if (Char.myCharz().currentMovePoint == null || Char.myCharz().currentMovePoint.xEnd != xEnd || Char.myCharz().currentMovePoint.yEnd != yEnd)
                                         Char.myCharz().currentMovePoint = new MovePoint(xEnd, yEnd);
                                 }
                                 Thread.Sleep(100);
                                 sleep += 100;
                             }
                         }
-                        if (Utils.Distance(Char.myCharz().cx, Char.myCharz().cy, waypoint.GetXInsideMap(), waypoint.minY) <= size * 2)
+                        if (Char.myCharz() != null
+                            && Utils.Distance(Char.myCharz().cx, Char.myCharz().cy, waypoint.GetXInsideMap(), waypoint.minY) <= size * 2
+                            && waypoint.popup != null && waypoint.popup.command != null)
                             waypoint.popup.command.performAction();
                         Thread.Sleep(500);
                         //Utils.requestChangeMap(waypoint);

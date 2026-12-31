@@ -34,8 +34,8 @@ namespace Mod.Auto
             var myskill = myChar.myskill;
             if (myskill == null || myskill.template == null)
                 return;
-            // Never auto-fire QCKK (10) or Makankosappo (11) — they require the 3-packet charge flow
-            if (myskill.template.id == 10 || myskill.template.id == 11)
+            // Never auto-fire QCKK (10), Makankosappo (11), or Tự Sát (14) — they require charge/multi-packet flow
+            if (myskill.template.id == 10 || myskill.template.id == 11 || myskill.template.id == 14)
                 return;
             if (myskill.template.manaUseType == 1)
             {
@@ -71,7 +71,8 @@ namespace Mod.Auto
             if (!gI.IsActing && Pk9rPickMob.IsTanSat)
                 Pk9rPickMob.SetSlaughter(false);
             gI.toggle();
-            GameScr.info1.addInfo(Strings.autoAttack + ": " + (gI.IsActing ? mResources.ON : mResources.OFF) + '!', 0);
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo(Strings.autoAttack + ": " + (gI.IsActing ? mResources.ON : mResources.OFF) + '!', 0);
         }
     }
 }

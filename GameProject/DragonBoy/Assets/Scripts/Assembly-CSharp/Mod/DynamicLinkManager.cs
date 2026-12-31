@@ -67,14 +67,21 @@ namespace Mod
 
         internal static void ReadConfigPayload(Message msg)
         {
+            if (msg == null)
+                return;
             try
             {
-                string url = msg.reader().readUTF();
-                bool isAdmin = msg.reader().readBoolean();
+                myReader r = msg.reader();
+                if (r == null || r.available() < 2)
+                    return;
+                string url = r.readUTF();
+                if (r.available() < 1)
+                    return;
+                bool isAdmin = r.readBoolean();
                 IsAdmin = isAdmin;
-                if (msg.reader().available() >= 1)
+                if (r.available() >= 1)
                 {
-                    IsActived = msg.reader().readBoolean();
+                    IsActived = r.readBoolean();
                     HasServerActivedFlag = true;
                 }
                 else
@@ -92,16 +99,28 @@ namespace Mod
 
         internal static void ReadActiveBossesPayload(Message msg)
         {
+            if (msg == null)
+                return;
             try
             {
-                short count = msg.reader().readShort();
-                var list = new System.Collections.Generic.List<Boss>(Math.Max(0, (int)count));
+                myReader r = msg.reader();
+                if (r == null || r.available() < 2)
+                    return;
+                short rawCount = r.readShort();
+                int count = Math.Max(0, Math.Min(500, (int)rawCount));
+                var list = new System.Collections.Generic.List<Boss>(count);
                 for (int i = 0; i < count; i++)
                 {
-                    string name = msg.reader().readUTF();
-                    string mapName = msg.reader().readUTF();
-                    int mapId = msg.reader().readShort();
-                    msg.reader().readByte();
+                    if (r.available() < 2)
+                        break;
+                    string name = r.readUTF();
+                    if (r.available() < 2)
+                        break;
+                    string mapName = r.readUTF();
+                    if (r.available() < 3)
+                        break;
+                    int mapId = r.readShort();
+                    r.readByte();
                     list.Add(new Boss(name, mapName, mapId, -1));
                 }
                 Boss.SyncFromServer(list);
@@ -131,18 +150,21 @@ namespace Mod
         {
             if (!IsAdmin)
             {
-                GameScr.info1.addInfo("Chỉ tài khoản Admin mới có quyền đổi link!", 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Chỉ tài khoản Admin mới có quyền đổi link!", 0);
                 return;
             }
             if (string.IsNullOrEmpty(rawUrl))
             {
-                GameScr.info1.addInfo("Link không được để trống!", 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Link không được để trống!", 0);
                 return;
             }
             string url = rawUrl.Trim();
             if (url.Length == 0 || url.Length > 200 || url.Contains(" ") || url.Contains("\n") || url.Contains("\r"))
             {
-                GameScr.info1.addInfo("Link không hợp lệ! Ví dụ: https://trathutuoitho.online", 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Link không hợp lệ! Ví dụ: https://trathutuoitho.online", 0);
                 return;
             }
             if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
@@ -160,7 +182,8 @@ namespace Mod
             }
             catch (Exception ex)
             {
-                GameScr.info1.addInfo("Không thể gửi yêu cầu đổi link: " + ex.Message, 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Không thể gửi yêu cầu đổi link: " + ex.Message, 0);
             }
         }
 
@@ -168,7 +191,8 @@ namespace Mod
         {
             if (!IsAdmin)
             {
-                GameScr.info1.addInfo("Chỉ tài khoản Admin mới có quyền đổi link!", 0);
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Chỉ tài khoản Admin mới có quyền đổi link!", 0);
                 return;
             }
             ChatTextField tf = ChatTextField.gI();

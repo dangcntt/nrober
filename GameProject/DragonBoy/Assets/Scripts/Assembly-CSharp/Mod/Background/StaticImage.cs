@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Mod.Background
 {
-    internal class StaticImage : IBackground
+    internal class StaticImage : IBackground, IDisposable
     {
         Texture2D texture = new Texture2D(1, 1);
         bool isLoaded;
@@ -20,26 +20,45 @@ namespace Mod.Background
 
         internal StaticImage(string path)
         {
-            Stream stream = new FileStream(path, FileMode.Open, FileAccess.Read);
-            byte[] imageData = new byte[stream.Length];
-            stream.Read(imageData, 0, imageData.Length);
-            stream.Close();
-            texture.LoadImage(imageData);
+            byte[] imageData;
+            using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                imageData = new byte[stream.Length];
+                int read = 0;
+                while (read < imageData.Length)
+                {
+                    int n = stream.Read(imageData, read, imageData.Length - read);
+                    if (n <= 0)
+                        break;
+                    read += n;
+                }
+            }
+            texture.LoadImage(imageData, false);
             texture.anisoLevel = 0;
             texture.filterMode = FilterMode.Bilinear;
             texture.mipMapBias = 0f;
             texture.wrapMode = TextureWrapMode.Clamp;
-            texture.Apply();
             isLoaded = true;
         }
 
-        public Texture2D[] Textures => new Texture2D[] { texture };
+        public Texture2D[] Textures => texture != null ? new Texture2D[] { texture } : Array.Empty<Texture2D>();
 
-        public bool IsLoaded => isLoaded;
+        public bool IsLoaded => isLoaded && texture != null;
 
         public void Paint(mGraphics g, int x, int y)
         {
-            GUI.DrawTexture(new Rect(x, y, Screen.width, Screen.height), texture, _scaleMode);
+            if (texture != null)
+                GUI.DrawTexture(new Rect(x, y, Screen.width, Screen.height), texture, _scaleMode);
+        }
+
+        public void Dispose()
+        {
+            isLoaded = false;
+            if (texture != null)
+            {
+                mGraphics.QueueDestroyTexture(texture);
+                texture = null;
+            }
         }
     }
 }

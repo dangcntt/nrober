@@ -44,14 +44,14 @@
         {
             if (obj is TeleportChar teleportChar)
             {
-                return teleportChar.Name == Name && teleportChar.ID == ID;
+                return teleportChar.ID == ID;
             }
             return false;
         }
 
         public override int GetHashCode()
         {
-            return System.HashCode.Combine(ID, Name);
+            return ID.GetHashCode();
         }
     }
 }

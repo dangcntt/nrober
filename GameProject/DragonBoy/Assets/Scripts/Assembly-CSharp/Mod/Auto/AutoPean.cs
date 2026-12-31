@@ -55,6 +55,7 @@ namespace Mod.Auto
         internal static bool isAutoFeedPet { get; set; }
 
         private static long lastEatCheckMs;
+        private static long lastHarvestReqMs;
 
         internal static void ToggleAutoEatPean()
         {
@@ -71,7 +72,10 @@ namespace Mod.Auto
                 lastEatCheckMs = now;
                 HandleAutoEat();
             }
-            if (Time.timeScale <= 0f || GameCanvas.gameTick % (60 * Time.timeScale) != 0)
+            if (Time.timeScale <= 0f)
+                return;
+            int interval = Mathf.Max(1, Mathf.RoundToInt(60f * Time.timeScale));
+            if (GameCanvas.gameTick % interval != 0)
                 return;
             HandleSenzuBeans();
         }
@@ -80,7 +84,8 @@ namespace Mod.Auto
         {
             if (!isAutoEatPean && !isAutoFeedPet)
                 return;
-            if (GameCanvas.currentScreen != GameScr.gI() || Char.isLoadingMap)
+            GameScr gs = GameScr.gI();
+            if (gs == null || GameCanvas.currentScreen != gs || Char.isLoadingMap)
                 return;
             Char me = Char.myCharz();
             if (me == null || me.IsCharDead())
@@ -101,7 +106,7 @@ namespace Mod.Auto
                     needEat = true;
             }
             if (needEat)
-                GameScr.gI().doUseHP();
+                gs.doUseHP();
         }
 
         static void HandleSenzuBeans()
@@ -119,6 +124,10 @@ namespace Mod.Auto
             var magicTree = GameScr.gI() != null ? GameScr.gI().magicTree : null;
             if (magicTree == null || !Utils.IsMyCharHome() || magicTree.isUpdate || magicTree.isPeasEffect || magicTree.currPeas == 0)
                 return;
+            long now = mSystem.currentTimeMillis();
+            if (now - lastHarvestReqMs < 2500L)
+                return;
+            lastHarvestReqMs = now;
             Service.gI().openMenu(4);
             Service.gI().confirmMenu(4, 0);
         }

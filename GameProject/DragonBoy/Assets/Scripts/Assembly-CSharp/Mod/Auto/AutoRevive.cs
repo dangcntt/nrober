@@ -62,9 +62,13 @@ namespace Mod.Auto
         {
             if (!IsEnabled)
                 return;
-            if (GameCanvas.currentScreen != GameScr.gI() || Char.isLoadingMap)
-                return;
             if (!Session_ME.gI().isConnected())
+            {
+                diedAtMs = 0L;
+                consecutiveFails = 0;
+                return;
+            }
+            if (GameCanvas.currentScreen != GameScr.gI() || Char.isLoadingMap)
                 return;
             Char me = Char.myCharz();
             if (me == null)
