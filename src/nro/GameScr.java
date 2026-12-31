@@ -758,51 +758,63 @@ public final class GameScr extends mScreen implements IChatable {
                var3 = (short)(var1 - 1);
             }
 
-            sks[var3] = new SkillPaint();
-            sks[var3].a = var3;
-            sks[var3].b = var0.readShort();
-            if (sks[var3].b <= 0) {
-               sks[var3].b = 80;
+            SkillPaint sp = new SkillPaint();
+            sp.a = var3;
+            sp.b = var0.readShort();
+            if (sp.b <= 0) {
+               sp.b = 80;
             }
 
             var0.readByte();
-            sks[var3].c = new SkillInfoPaint[var0.readByte()];
+            sp.c = new SkillInfoPaint[var0.readByte()];
 
             int var4;
-            for(var4 = 0; var4 < sks[var3].c.length; ++var4) {
-               sks[var3].c[var4] = new SkillInfoPaint();
-               sks[var3].c[var4].a = var0.readByte();
-               sks[var3].c[var4].b = var0.readShort();
-               sks[var3].c[var4].c = var0.readShort();
-               sks[var3].c[var4].d = var0.readShort();
-               sks[var3].c[var4].e = var0.readShort();
-               sks[var3].c[var4].f = var0.readShort();
-               sks[var3].c[var4].g = var0.readShort();
-               sks[var3].c[var4].h = var0.readShort();
-               sks[var3].c[var4].i = var0.readShort();
-               sks[var3].c[var4].j = var0.readShort();
-               sks[var3].c[var4].k = var0.readShort();
-               sks[var3].c[var4].l = var0.readShort();
-               sks[var3].c[var4].m = var0.readShort();
+            for(var4 = 0; var4 < sp.c.length; ++var4) {
+               sp.c[var4] = new SkillInfoPaint();
+               sp.c[var4].a = var0.readByte();
+               sp.c[var4].b = var0.readShort();
+               sp.c[var4].c = var0.readShort();
+               sp.c[var4].d = var0.readShort();
+               sp.c[var4].e = var0.readShort();
+               sp.c[var4].f = var0.readShort();
+               sp.c[var4].g = var0.readShort();
+               sp.c[var4].h = var0.readShort();
+               sp.c[var4].i = var0.readShort();
+               sp.c[var4].j = var0.readShort();
+               sp.c[var4].k = var0.readShort();
+               sp.c[var4].l = var0.readShort();
+               sp.c[var4].m = var0.readShort();
             }
 
-            sks[var3].d = new SkillInfoPaint[var0.readByte()];
+            sp.d = new SkillInfoPaint[var0.readByte()];
 
-            for(var4 = 0; var4 < sks[var3].d.length; ++var4) {
-               sks[var3].d[var4] = new SkillInfoPaint();
-               sks[var3].d[var4].a = var0.readByte();
-               sks[var3].d[var4].b = var0.readShort();
-               sks[var3].d[var4].c = var0.readShort();
-               sks[var3].d[var4].d = var0.readShort();
-               sks[var3].d[var4].e = var0.readShort();
-               sks[var3].d[var4].f = var0.readShort();
-               sks[var3].d[var4].g = var0.readShort();
-               sks[var3].d[var4].h = var0.readShort();
-               sks[var3].d[var4].i = var0.readShort();
-               sks[var3].d[var4].j = var0.readShort();
-               sks[var3].d[var4].k = var0.readShort();
-               sks[var3].d[var4].l = var0.readShort();
-               sks[var3].d[var4].m = var0.readShort();
+            for(var4 = 0; var4 < sp.d.length; ++var4) {
+               sp.d[var4] = new SkillInfoPaint();
+               sp.d[var4].a = var0.readByte();
+               sp.d[var4].b = var0.readShort();
+               sp.d[var4].c = var0.readShort();
+               sp.d[var4].d = var0.readShort();
+               sp.d[var4].e = var0.readShort();
+               sp.d[var4].f = var0.readShort();
+               sp.d[var4].g = var0.readShort();
+               sp.d[var4].h = var0.readShort();
+               sp.d[var4].i = var0.readShort();
+               sp.d[var4].j = var0.readShort();
+               sp.d[var4].k = var0.readShort();
+               sp.d[var4].l = var0.readShort();
+               sp.d[var4].m = var0.readShort();
+            }
+
+            if (var3 >= 0 && var3 < 2048) {
+               if (sks == null || var3 >= sks.length) {
+                  int newLen = Math.max(var3 + 1, (sks == null ? 0 : sks.length) + 16);
+                  SkillPaint[] grown = new SkillPaint[newLen];
+                  if (sks != null) {
+                     System.arraycopy(sks, 0, grown, 0, sks.length);
+                  }
+                  sks = grown;
+               }
+               sks[var3] = sp;
             }
          }
       } catch (Exception var13) {

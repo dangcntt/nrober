@@ -58,7 +58,27 @@ public final class SmallImage {
 
    }
 
+   private static boolean ensureSlot(int id) {
+      if (id < 0 || id >= 32767) {
+         return false;
+      }
+      if (imgNew == null || id >= imgNew.length) {
+         int curLen = imgNew == null ? 0 : imgNew.length;
+         int newLen = Math.min(32767, Math.max(id + 1, curLen + 256));
+         Small[] grown = new Small[newLen];
+         if (imgNew != null) {
+            System.arraycopy(imgNew, 0, grown, 0, curLen);
+         }
+         imgNew = grown;
+         maxSmall = (short)newLen;
+      }
+      return true;
+   }
+
    public static void createImage(int var0) {
+      if (!ensureSlot(var0)) {
+         return;
+      }
       Image var1;
       if ((var1 = mSystem.load("/SmallImage/Small" + var0 + ".png")) != null) {
          imgNew[var0] = new Small(var1, var0);
@@ -66,7 +86,7 @@ public final class SmallImage {
          boolean var3 = false;
          byte[] var2;
          if ((var2 = Rms.loadRMS(mGraphics.zoomLevel + "Small" + var0)) != null) {
-            if (newSmallVersion != null && var2.length % 127 != newSmallVersion[var0]) {
+            if (newSmallVersion != null && var0 < newSmallVersion.length && var2.length % 127 != newSmallVersion[var0]) {
                var3 = true;
             }
 
@@ -95,6 +115,9 @@ public final class SmallImage {
    }
 
    public static void drawSmallImage(mGraphics var0, int var1, int var2, int var3, int var4, int var5) {
+      if (!ensureSlot(var1)) {
+         return;
+      }
       try {
          Small var6;
          if (b == null) {
@@ -147,6 +170,9 @@ public final class SmallImage {
    }
 
    public static void drawSmallImage(mGraphics var0, int var1, int var2, int var3, int var4, int var5, int var6, int var7, int var8) {
+      if (!ensureSlot(var1)) {
+         return;
+      }
       try {
          Small var9;
          if (b == null) {
