@@ -2426,6 +2426,32 @@ public final class WebAdminApiHandler {
                                 return ok("Đã mở & nâng full " + maxSlots + " kỹ năng Đệ Tử lên cấp 7 cho " + pname + "!");
                             }
 
+                            case "unstuck_home": {
+                                int homeMapId = (pGender == 1) ? 7 : (pGender == 2 ? 14 : 0);
+                                String villageName = (pGender == 1) ? "Làng Mori" : (pGender == 2 ? "Làng Kakarot" : "Làng Aru");
+                                if (onlinePl != null) {
+                                    if (services_func.TransactionService.gI().check(onlinePl)) {
+                                        return err(409, "Nhân vật đang giao dịch, vui lòng hoàn tất hoặc hủy giao dịch trước khi kéo kẹt.");
+                                    }
+                                    if (onlinePl.isDie() && onlinePl.nPoint != null) {
+                                        Service.gI().hsChar(onlinePl, onlinePl.nPoint.hpMax, onlinePl.nPoint.mpMax);
+                                    }
+                                    map.service.ChangeMapService.gI().changeMapInYard(onlinePl, homeMapId, -1, -1);
+                                    PlayerDAO.updatePlayer(onlinePl);
+                                    Service.gI().sendThongBao(onlinePl, "Bạn đã được kéo kẹt map về " + villageName + " từ Web!");
+                                    WebAdminCodec.appendLog(actor, "players", "Kéo kẹt Live " + pname + " (#" + pid + ") -> " + villageName);
+                                    return ok("Đã kéo kẹt trực tiếp nhân vật " + pname + " về " + villageName + " (Map " + homeMapId + ")!");
+                                }
+                                String homeLoc = "[" + homeMapId + ",300,336]";
+                                try (PreparedStatement up = con.prepareStatement("UPDATE player SET data_location = ? WHERE id = ?")) {
+                                    up.setString(1, homeLoc);
+                                    up.setInt(2, pid);
+                                    up.executeUpdate();
+                                }
+                                WebAdminCodec.appendLog(actor, "players", "Kéo kẹt Offline " + pname + " (#" + pid + ") -> " + villageName);
+                                return ok("Đã kéo kẹt nhân vật " + pname + " về " + villageName + " (Map " + homeMapId + ")! Bạn có thể vào lại game ngay.");
+                            }
+
                             default:
                                 return err(422, "Thao tác điều khiển không hợp lệ: " + op);
                         }
