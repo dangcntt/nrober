@@ -45,6 +45,14 @@ public class SkillUtil {
         if (template == null) {
             template = nClassXD.getSkillTemplate(tempId);
         }
+        if (template == null) {
+            for (NClass nc : Manager.NCLASS) {
+                template = nc.getSkillTemplate(tempId);
+                if (template != null) {
+                    break;
+                }
+            }
+        }
         return template;
     }
 
@@ -55,6 +63,14 @@ public class SkillUtil {
         }
         if (skills == null) {
             skills = nClassXD.getSkills(tempId);
+        }
+        if (skills == null) {
+            for (NClass nc : Manager.NCLASS) {
+                skills = nc.getSkills(tempId);
+                if (skills != null) {
+                    break;
+                }
+            }
         }
         return skills;
     }
@@ -82,12 +98,16 @@ public class SkillUtil {
         int skillId = player.playerSkill.skillSelect.template.id;
         return (skillId == Skill.DRAGON || skillId == Skill.DEMON
                 || skillId == Skill.GALICK || skillId == Skill.KAIOKEN
-                || skillId == Skill.LIEN_HOAN);
+                || skillId == Skill.LIEN_HOAN
+                || skillId == Skill.QUYEN_TRUONG_TRAM
+                || skillId == Skill.LOAN_VU_MA_TRAO);
     }
 
     public static boolean isUseSkillChuong(Player player) {
         int skillId = player.playerSkill.skillSelect.template.id;
-        return (skillId == Skill.KAMEJOKO || skillId == Skill.MASENKO || skillId == Skill.ANTOMIC);
+        return (skillId == Skill.KAMEJOKO || skillId == Skill.MASENKO || skillId == Skill.ANTOMIC
+                || skillId == Skill.THANH_QUANG_CHUONG
+                || skillId == Skill.LIEN_HOAN_DAN_HAKAI);
     }
 
     public static int getTimeMonkey(int level) { //thời gian tồn tại khỉ v

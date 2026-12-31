@@ -970,6 +970,15 @@ public class NpcFactory {
                             ChangeMapService.gI().changeMap(player, player.zone.map.mapIdNextMabu((short) player.zone.map.mapId), -1, -1, 100);
                         }
                     }
+                    case ConstNpc.MENU_DIVINE_MAIN,
+                         ConstNpc.MENU_DIVINE_CHOOSE_PATH,
+                         ConstNpc.MENU_DIVINE_CHOOSE_FORM,
+                         ConstNpc.MENU_DIVINE_CONFIRM_SWITCH_PATH,
+                         ConstNpc.MENU_DIVINE_SKH_CONVERT -> {
+                        if (services.DivineAscensionService.gI().canAccess(player)) {
+                            services.DivineAscensionService.gI().handleMenu(player, player.idMark.getIndexMenu(), select);
+                        }
+                    }
                     default -> services.ActivitiesHubService.gI().handleMenuConMeo(player, player.idMark.getIndexMenu(), select);
                 }
             }

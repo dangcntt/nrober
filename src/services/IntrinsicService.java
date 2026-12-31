@@ -35,9 +35,25 @@ public class IntrinsicService {
                 return Manager.INTRINSIC_TD;
             case 1:
                 return Manager.INTRINSIC_NM;
+            case 4:
+                return Manager.INTRINSIC_TS;
+            case 5:
+                return Manager.INTRINSIC_HD;
             default:
                 return Manager.INTRINSIC_XD;
         }
+    }
+
+    public List<Intrinsic> getIntrinsicsForPlayer(Player player) {
+        if (player != null && player.divineActive) {
+            if (player.divinePath == consts.ConstPlayer.DIVINE_PATH_THIEN_SU && Manager.INTRINSIC_TS.size() > 1) {
+                return Manager.INTRINSIC_TS;
+            }
+            if (player.divinePath == consts.ConstPlayer.DIVINE_PATH_THAN_HUY_DIET && Manager.INTRINSIC_HD.size() > 1) {
+                return Manager.INTRINSIC_HD;
+            }
+        }
+        return getIntrinsics(player != null ? player.gender : 0);
     }
 
     public Intrinsic getIntrinsicById(int id) {
@@ -66,7 +82,7 @@ public class IntrinsicService {
     }
 
     public void showAllIntrinsic(Player player) {
-        List<Intrinsic> listIntrinsic = getIntrinsics(player.gender);
+        List<Intrinsic> listIntrinsic = getIntrinsicsForPlayer(player);
         Message msg = null;
         try {
             msg = new Message(112);
@@ -105,7 +121,7 @@ public class IntrinsicService {
     }
 
     private void changeIntrinsic(Player player) {
-        List<Intrinsic> listIntrinsic = getIntrinsics(player.gender);
+        List<Intrinsic> listIntrinsic = getIntrinsicsForPlayer(player);
         player.playerIntrinsic.intrinsic = new Intrinsic(listIntrinsic.get(Util.nextInt(1, listIntrinsic.size() - 1)));
         player.playerIntrinsic.intrinsic.param1 = (short) Util.nextInt(player.playerIntrinsic.intrinsic.paramFrom1, player.playerIntrinsic.intrinsic.paramTo1);
         player.playerIntrinsic.intrinsic.param2 = (short) Util.nextInt(player.playerIntrinsic.intrinsic.paramFrom2, player.playerIntrinsic.intrinsic.paramTo2);
@@ -122,7 +138,7 @@ public class IntrinsicService {
     }
 
     public void doinoitai(Player player) {
-        List<Intrinsic> listIntrinsic = getIntrinsics(player.gender);
+        List<Intrinsic> listIntrinsic = getIntrinsicsForPlayer(player);
         player.playerIntrinsic.intrinsic = new Intrinsic(listIntrinsic.get(Util.nextInt(1, listIntrinsic.size() - 1)));
         player.playerIntrinsic.intrinsic.param1 = (short) Util.nextInt(player.playerIntrinsic.intrinsic.paramFrom1, player.playerIntrinsic.intrinsic.paramTo1);
         player.playerIntrinsic.intrinsic.param2 = (short) Util.nextInt(player.playerIntrinsic.intrinsic.paramFrom2, player.playerIntrinsic.intrinsic.paramTo2);

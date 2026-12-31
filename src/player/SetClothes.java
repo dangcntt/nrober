@@ -37,6 +37,14 @@ public class SetClothes {
     public byte gohan;
     public byte thanHuyDiet;
 
+    // 6 Divine SKH sets (encoded on option 172 params 201..206)
+    public byte daiThienSu;
+    public byte merus;
+    public byte whis;
+    public byte beerus;
+    public byte toppoHakaishin;
+    public byte ultraEgo;
+
     public byte worldcup;
     public byte setDHD;
 
@@ -194,6 +202,16 @@ public class SetClothes {
                         isActSet = true;
                         cadicM++;
                         break;
+                    case 172:
+                        switch (io.param) {
+                            case services.DivineAscensionService.SKH_DAI_THIEN_SU -> { isActSet = true; daiThienSu++; }
+                            case services.DivineAscensionService.SKH_MERUS -> { isActSet = true; merus++; }
+                            case services.DivineAscensionService.SKH_WHIS -> { isActSet = true; whis++; }
+                            case services.DivineAscensionService.SKH_BEERUS -> { isActSet = true; beerus++; }
+                            case services.DivineAscensionService.SKH_TOPPO -> { isActSet = true; toppoHakaishin++; }
+                            case services.DivineAscensionService.SKH_ULTRA_EGO -> { isActSet = true; ultraEgo++; }
+                        }
+                        break;
                 }
 
                 if (isActSet) {
@@ -221,6 +239,12 @@ public class SetClothes {
         this.cadicM = 0;
         this.gohan = 0;
         this.thanHuyDiet = 0;
+        this.daiThienSu = 0;
+        this.merus = 0;
+        this.whis = 0;
+        this.beerus = 0;
+        this.toppoHakaishin = 0;
+        this.ultraEgo = 0;
         this.setDHD = 0;
         this.worldcup = 0;
         this.godClothes = false;

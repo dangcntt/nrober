@@ -139,6 +139,38 @@ public class EffectSkill {
     public boolean isBodyChangeTechnique;
     boolean isXinbato;
 
+    // Divine Ascension 120B effects (Thien Su & Than Huy Diet)
+    public boolean isUiReflex;
+    public long lastTimeUiReflex;
+    public int timeUiReflex;
+
+    public boolean isTimeStopped;
+    public long lastTimeTimeStop;
+    public int timeTimeStop;
+
+    public boolean isAngelSealed;
+    public long lastTimeAngelSeal;
+    public int timeAngelSeal;
+
+    public boolean isHakaiOverdrive;
+    public long lastTimeHakaiOverdrive;
+    public int timeHakaiOverdrive;
+
+    public boolean isBlackHoleDebuff;
+    public long lastTimeBlackHole;
+    public int timeBlackHole;
+
+    public boolean isHakaiStun;
+    public long lastTimeHakaiStun;
+    public int timeHakaiStun;
+
+    public double getUiChargeSeconds() {
+        if (!isUiReflex) {
+            return 0.0;
+        }
+        return Math.min(30.0, Math.max(0.0, (System.currentTimeMillis() - lastTimeUiReflex) / 1000.0));
+    }
+
     public EffectSkill(Player player) {
         this.player = player;
     }
@@ -193,6 +225,12 @@ public class EffectSkill {
         if (isDameBuff) {
             EffectSkillService.gI().removeDameBuff(this.player);
         }
+        isUiReflex = false;
+        isTimeStopped = false;
+        isAngelSealed = false;
+        isHakaiOverdrive = false;
+        isBlackHoleDebuff = false;
+        isHakaiStun = false;
     }
 
     public void update() {
@@ -262,10 +300,51 @@ public class EffectSkill {
         if (isDameBuff && Util.canDoWithTime(lastTimeDameBuff, timeDameBuff)) {
             EffectSkillService.gI().removeDameBuff(this.player);
         }
+        if (isUiReflex && Util.canDoWithTime(lastTimeUiReflex, timeUiReflex)) {
+            isUiReflex = false;
+            if (player.nPoint != null) {
+                player.nPoint.calPoint();
+            }
+            services.DivineAscensionService.gI().broadcastDivineState(player);
+        }
+        if (isTimeStopped && Util.canDoWithTime(lastTimeTimeStop, timeTimeStop)) {
+            isTimeStopped = false;
+            services.DivineAscensionService.gI().broadcastDivineState(player);
+            if (player.location != null) {
+                services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                        player, skill.Skill.NGUNG_DONG_THOI_GIAN, (byte) 1, (int) player.id,
+                        player.location.x, player.location.y, 0, services.DivineAscensionService.VFX_FLAG_SHATTER);
+            }
+        }
+        if (isAngelSealed && Util.canDoWithTime(lastTimeAngelSeal, timeAngelSeal)) {
+            isAngelSealed = false;
+            if (player.nPoint != null) {
+                player.nPoint.calPoint();
+            }
+            services.DivineAscensionService.gI().broadcastDivineState(player);
+        }
+        if (isHakaiOverdrive && Util.canDoWithTime(lastTimeHakaiOverdrive, timeHakaiOverdrive)) {
+            isHakaiOverdrive = false;
+            if (player.nPoint != null) {
+                player.nPoint.calPoint();
+            }
+            services.DivineAscensionService.gI().broadcastDivineState(player);
+        }
+        if (isBlackHoleDebuff && Util.canDoWithTime(lastTimeBlackHole, timeBlackHole)) {
+            isBlackHoleDebuff = false;
+            if (player.nPoint != null) {
+                player.nPoint.calPoint();
+            }
+        }
+        if (isHakaiStun && Util.canDoWithTime(lastTimeHakaiStun, timeHakaiStun)) {
+            isHakaiStun = false;
+            services.DivineAscensionService.gI().broadcastDivineState(player);
+        }
     }
 
     public boolean isHaveEffectSkill() {
-        return (isStun || isBlindDCTT || anTroi || isThoiMien || isStone || isMabuHold || isUseSkillMonkey) && !player.isDie();
+        return (isStun || isBlindDCTT || anTroi || isThoiMien || isStone || isMabuHold || isUseSkillMonkey
+                || isTimeStopped || isHakaiStun) && !player.isDie();
     }
 
     public void dispose() {

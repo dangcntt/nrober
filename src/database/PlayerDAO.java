@@ -1103,6 +1103,7 @@ public class PlayerDAO {
                         player.id);
                 SuperRankDAO.updateData(player);
                 PlayerAuraPrefsDAO.save(player);
+                services.DivineAscensionService.gI().savePlayer(player);
                 if (player.isOffline) {
                     Logger.log(Logger.GREEN, TimeUtil.getCurrHour() + "h" + TimeUtil.getCurrMin() + "m: Player " + player.name + " updated successfully! " + (System.currentTimeMillis() - st) + "ms\n");
                     player.dispose();

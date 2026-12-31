@@ -8,6 +8,15 @@ public class ConstPlayer {
     public static final byte NAMEC = 1;
     public static final byte XAYDA = 2;
 
+    // Divine Ascension paths (keeps player.gender = 0/1/2 intact for zero crash)
+    public static final byte DIVINE_PATH_NONE = 0;
+    public static final byte DIVINE_PATH_THIEN_SU = 1;
+    public static final byte DIVINE_PATH_THAN_HUY_DIET = 2;
+
+    // Separate intrinsic genders so gender=3 remains "all 3 base planets"
+    public static final byte INTRINSIC_GENDER_THIEN_SU = 4;
+    public static final byte INTRINSIC_GENDER_THAN_HUY_DIET = 5;
+
     //type pk
     public static final byte NON_PK = 0;
     public static final byte PK_PVP = 3;

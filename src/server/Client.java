@@ -159,6 +159,7 @@ public class Client implements Runnable {
                 if (removedFromId) {
                     services.CodexService.gI().evictPlayerCache(player.id);
                     services.AscensionService.gI().evictCache(player.id);
+                    services.DivineAscensionService.gI().evictCache(player.id);
                     services.PetEvolutionService.gI().evictCache(player.id);
                     services.NewbieMentorService.onPlayerLogout(player.id);
                 }

@@ -1536,6 +1536,7 @@ public class beardev {
 
             PlayerService.gI().dailyLogin(player);// RESET DATA KHI QUA 12H ĐÊM
             PlayerAuraPrefsDAO.load(player);
+            services.DivineAscensionService.gI().onPlayerLogin(player);
             if (player.getSession() != null && player.getSession().actived && player.getSession().vnd < 0) {
                 player.getSession().actived = false;
                 player.getSession().vnd = 0;

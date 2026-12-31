@@ -373,4 +373,11 @@ public class ConstNpc {
     public static final int KOL_QUEST_TYPE_BOSS_DEFEAT_PARTICIPATION = 1013;
     public static final int KOL_QUEST_TYPE_MONSTER_KILL_COUNT = 1014;
 
+    // Divine Ascension 120B menus (Home NPCs: OngGohan / OngMoori / OngParagus)
+    public static final int MENU_DIVINE_MAIN = 2050;
+    public static final int MENU_DIVINE_CHOOSE_PATH = 2051;
+    public static final int MENU_DIVINE_CHOOSE_FORM = 2052;
+    public static final int MENU_DIVINE_CONFIRM_SWITCH_PATH = 2053;
+    public static final int MENU_DIVINE_SKH_CONVERT = 2054;
+
 }

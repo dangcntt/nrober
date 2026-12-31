@@ -15,8 +15,14 @@ public class OngParagus extends OngGohan {
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
             if (!TaskService.gI().checkDoneTaskTalkNpc(player, this)) {
-                NpcService.gI().createTutorial(player, tempId, this.avartar,
-                        "Con cố gắng theo Vua Vegeta học thành tài, đừng lo lắng cho ta.");
+                if (services.DivineAscensionService.gI().canAccess(player)) {
+                    this.createOtherMenu(player, consts.ConstNpc.BASE_MENU,
+                            "Con cố gắng theo Vua Vegeta học thành tài, đừng lo lắng cho ta.",
+                            "Chuyển Sinh\nThần Cảnh\n(120 tỷ)", "Đóng");
+                } else {
+                    NpcService.gI().createTutorial(player, tempId, this.avartar,
+                            "Con cố gắng theo Vua Vegeta học thành tài, đừng lo lắng cho ta.");
+                }
             }
         }
     }
@@ -27,7 +33,9 @@ public class OngParagus extends OngGohan {
             if (player.idMark.isBaseMenu()) {
                 switch (select) {
                     case 0 -> {
-
+                        if (services.DivineAscensionService.gI().canAccess(player)) {
+                            services.DivineAscensionService.gI().openMainMenu(player);
+                        }
                     }
                 }
             }

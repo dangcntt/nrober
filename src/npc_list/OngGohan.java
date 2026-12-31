@@ -42,16 +42,24 @@ public class OngGohan extends Npc {
                 if (session == null) {
                     return;
                 }
-                this.createOtherMenu(player, ConstNpc.BASE_MENU,
-                        "\n\b|7|Con đang có :" + session.vnd + " VND\n|0|"
+                String npcSay = "\n\b|7|Con đang có :" + session.vnd + " VND\n|0|"
                         + "\nDùng COIN, VND hãy qua QUY LÃO ở đảo Kame nhé!!!"
                         + "\n Con có thể nhận quà nạp mốc, đua top sự kiện tại Quy Lão Kame\n"
                         + "Mở thành viên tại đây\n|1|"
                         + "Lưu ý: Chỉ giao dịch nạp tiền qua duy nhất qua admin key vàng"
-                        + "\nmọi rủi ro tự chịu nếu không chấp hành.",
-                        "GiftCode",//0
-                        "Hỗ trợ\nnhiệm vụ",
-                        "Mở Thành Viên");
+                        + "\nmọi rủi ro tự chịu nếu không chấp hành.";
+                if (services.DivineAscensionService.gI().canAccess(player)) {
+                    this.createOtherMenu(player, ConstNpc.BASE_MENU, npcSay,
+                            "GiftCode",//0
+                            "Hỗ trợ\nnhiệm vụ",
+                            "Mở Thành Viên",
+                            "Chuyển Sinh\nThần Cảnh\n(120 tỷ)");
+                } else {
+                    this.createOtherMenu(player, ConstNpc.BASE_MENU, npcSay,
+                            "GiftCode",//0
+                            "Hỗ trợ\nnhiệm vụ",
+                            "Mở Thành Viên");
+                }
 
             }
         }
@@ -129,7 +137,12 @@ public class OngGohan extends Npc {
                             npcChat(player, "Mở thành viên thất bại!");
                         }
                         break;
-                    
+                    case 3:
+                        if (services.DivineAscensionService.gI().canAccess(player)) {
+                            services.DivineAscensionService.gI().openMainMenu(player);
+                        }
+                        break;
+
                 }
             }
         }

@@ -222,6 +222,13 @@ public class NPoint {
         if (tlNeDonBuffXinbato > 0) {
             total += tlNeDonBuffXinbato;
         }
+        if (this.player != null && this.player.effectSkill != null && this.player.effectSkill.isUiReflex) {
+            total += 25;
+            if (this.player.playerIntrinsic != null && this.player.playerIntrinsic.intrinsic != null
+                    && this.player.playerIntrinsic.intrinsic.id == 28) {
+                total += this.player.playerIntrinsic.intrinsic.param1;
+            }
+        }
         return Math.min(total, 90);
     }
 
@@ -1420,6 +1427,19 @@ public class NPoint {
             }
         }
 
+        // Divine Ascension 120B active buff/debuff modifiers
+        if (this.player.effectSkill != null) {
+            if (this.player.effectSkill.isUiReflex) {
+                dame += dame * 25L / 100L;
+            }
+            if (this.player.effectSkill.isHakaiOverdrive) {
+                dame += dame * 40L / 100L;
+            }
+            if (this.player.effectSkill.isAngelSealed) {
+                dame -= dame * 20L / 100L;
+            }
+        }
+
         if (dame > 2_147_483_647) {
             dame = 2_147_483_647;
         } else if (dame < 0) {
@@ -1442,6 +1462,14 @@ public class NPoint {
         if (this.player.itemTime != null && this.player.itemTime.isUseNuocMia3) {
             defVal += defVal * 10L / 100L;
         }
+        if (this.player.effectSkill != null) {
+            if (this.player.effectSkill.isAngelSealed) {
+                defVal -= defVal * 25L / 100L;
+            }
+            if (this.player.effectSkill.isBlackHoleDebuff) {
+                defVal -= defVal * 35L / 100L;
+            }
+        }
         this.def = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, defVal));
     }
 
@@ -1462,6 +1490,15 @@ public class NPoint {
         }
         if (player.setClothes.thanHuyDiet >= 2) {
             this.crit += 5;
+        }
+        if (this.player.effectSkill != null && this.player.effectSkill.isHakaiOverdrive) {
+            this.crit += 25;
+            int ls = 15;
+            if (this.player.playerIntrinsic != null && this.player.playerIntrinsic.intrinsic != null
+                    && this.player.playerIntrinsic.intrinsic.id == 34) {
+                ls += this.player.playerIntrinsic.intrinsic.param1;
+            }
+            this.tlHutHp = (short) Math.min(100, this.tlHutHp + ls);
         }
     }
 
@@ -1720,6 +1757,96 @@ public class NPoint {
                     dameAttack = 2_147_483_647;
                 }
                 return (int) dameAttack;
+            // === Thien Su (nclass 3) ===
+            case Skill.QUYEN_TRUONG_TRAM:
+                if (intrinsic != null && intrinsic.id == 26) {
+                    percentDameIntrinsic = intrinsic.param1;
+                }
+                percentDameSkill = skillSelect.damage;
+                if (this.player.setClothes.merus >= 5) {
+                    percentXDame = 100;
+                }
+                break;
+            case Skill.THANH_QUANG_CHUONG:
+                if (intrinsic != null && intrinsic.id == 27) {
+                    percentDameIntrinsic = intrinsic.param1;
+                }
+                percentDameSkill = skillSelect.damage;
+                if (this.player.setClothes.daiThienSu >= 5) {
+                    percentXDame = 100;
+                }
+                break;
+            case Skill.VONG_HAO_QUANG_PHONG_AN:
+                percentDameSkill = skillSelect.damage;
+                break;
+            case Skill.THAP_NHI_VU_TRU_TRAN:
+                percentDameSkill = skillSelect.damage;
+                if (this.player.effectSkill != null && this.player.effectSkill.isUiReflex) {
+                    double sec = this.player.effectSkill.getUiChargeSeconds();
+                    percentXDame = (int) Math.min(250, Math.round(sec * 8.3));
+                }
+                break;
+            case Skill.THIEN_PHAT_DAI_THIEN_SU:
+                if (intrinsic != null && intrinsic.id == 31) {
+                    percentDameIntrinsic = intrinsic.param1;
+                }
+                percentDameSkill = skillSelect.damage;
+                if (this.player.setClothes.daiThienSu >= 5) {
+                    percentXDame = 100;
+                }
+                break;
+            // === Than Huy Diet (nclass 4) ===
+            case Skill.LOAN_VU_MA_TRAO:
+                if (intrinsic != null && intrinsic.id == 32) {
+                    percentDameIntrinsic = intrinsic.param1;
+                }
+                percentDameSkill = skillSelect.damage;
+                if (this.player.setClothes.toppoHakaishin >= 5) {
+                    percentXDame = 100;
+                }
+                break;
+            case Skill.LIEN_HOAN_DAN_HAKAI:
+                if (intrinsic != null && intrinsic.id == 33) {
+                    percentDameIntrinsic = intrinsic.param1;
+                }
+                percentDameSkill = skillSelect.damage;
+                if (this.player.setClothes.beerus >= 5) {
+                    percentXDame = 100;
+                }
+                break;
+            case Skill.HO_DEN_TRONG_LUC:
+                if (intrinsic != null && intrinsic.id == 35) {
+                    percentDameIntrinsic = intrinsic.param1;
+                }
+                percentDameSkill = skillSelect.damage;
+                break;
+            case Skill.MUA_THIEN_THACH_DIET_THE:
+                if (intrinsic != null && intrinsic.id == 36) {
+                    percentDameIntrinsic = intrinsic.param1;
+                }
+                percentDameSkill = skillSelect.damage;
+                if (this.player.setClothes.toppoHakaishin >= 5) {
+                    percentXDame = 100;
+                }
+                break;
+            case Skill.BUNG_TAY_XOA_SO:
+                percentDameSkill = skillSelect.damage;
+                break;
+            case Skill.THIEN_HA_HUY_DIET_CAU:
+                percentDameSkill = skillSelect.damage;
+                if (this.player.setClothes.beerus >= 5) {
+                    percentXDame = 100;
+                }
+                break;
+            case Skill.HAKAI_TUYET_DIET:
+                if (intrinsic != null && intrinsic.id == 37) {
+                    percentDameIntrinsic = intrinsic.param1;
+                }
+                percentDameSkill = skillSelect.damage;
+                if (this.player.setClothes.ultraEgo >= 5) {
+                    percentXDame = 50;
+                }
+                break;
         }
 
         if (intrinsic.id == 18 && this.player.effectSkill.isMonkey) {

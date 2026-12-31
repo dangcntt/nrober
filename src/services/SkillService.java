@@ -579,6 +579,30 @@ public class SkillService {
                     affterUseSkill(player, player.playerSkill.skillSelect.template.id);
                 }
                 break;
+            // ==================== DIVINE ASCENSION 120B (ATTACK SKILLS) ====================
+            case Skill.QUYEN_TRUONG_TRAM:
+            case Skill.THANH_QUANG_CHUONG:
+            case Skill.THIEN_PHAT_DAI_THIEN_SU:
+            case Skill.LOAN_VU_MA_TRAO:
+            case Skill.LIEN_HOAN_DAN_HAKAI:
+                handleDivineAttackSkill(player, plTarget, mobTarget, player.playerSkill.skillSelect.template.id, miss);
+                break;
+            case Skill.VONG_HAO_QUANG_PHONG_AN:
+                handleAngelSeal(player, plTarget, mobTarget);
+                break;
+            case Skill.THAP_NHI_VU_TRU_TRAN:
+                handleTwelveUniverses(player, plTarget, mobTarget);
+                break;
+            case Skill.HO_DEN_TRONG_LUC:
+                handleBlackHole(player, plTarget, mobTarget);
+                break;
+            case Skill.BUNG_TAY_XOA_SO:
+                handleHakaiSnap(player, plTarget, mobTarget);
+                break;
+            case Skill.THIEN_HA_HUY_DIET_CAU:
+            case Skill.HAKAI_TUYET_DIET:
+                handleHakaiExecuteSkill(player, plTarget, mobTarget, player.playerSkill.skillSelect.template.id);
+                break;
             //******************************************************************
             case Skill.QUA_CAU_KENH_KHI:
                 if (player.isBoss || player.isPet || player.isBot) {
@@ -903,6 +927,22 @@ public class SkillService {
                 EffectSkillService.gI().sendEffectPlayer(player, player, EffectSkillService.TURN_ON_EFFECT, EffectSkillService.SHIELD_EFFECT);
                 ItemTimeService.gI().sendItemTime(player, 3784, player.effectSkill.timeShield / 1000);
                 affterUseSkill(player, player.playerSkill.skillSelect.template.id);
+                break;
+            // ==================== DIVINE ASCENSION 120B (SELF / AOE SKILLS) ====================
+            case Skill.NGUNG_DONG_THOI_GIAN:
+                handleTimeStop(player);
+                break;
+            case Skill.DAO_NGUOC_THOI_GIAN:
+                handleTimeRewind(player);
+                break;
+            case Skill.BAN_NANG_TU_VE:
+                handleUiReflex(player);
+                break;
+            case Skill.BAO_NO_THAN_HUY_DIET:
+                handleHakaiOverdrive(player);
+                break;
+            case Skill.MUA_THIEN_THACH_DIET_THE:
+                handleMeteorRain(player);
                 break;
             case Skill.HUYT_SAO:
                 int tileHP = SkillUtil.getPercentHPHuytSao(player.playerSkill.skillSelect.point);
@@ -1657,6 +1697,16 @@ public class SkillService {
                     }
                 }
             }
+            case Skill.NGUNG_DONG_THOI_GIAN -> {
+                if (player.setClothes != null && player.setClothes.whis >= 5) {
+                    subTimeParam += 50;
+                }
+            }
+            case Skill.HO_DEN_TRONG_LUC, Skill.BUNG_TAY_XOA_SO -> {
+                if (player.setClothes != null && player.setClothes.ultraEgo >= 5) {
+                    subTimeParam += 40;
+                }
+            }
         }
         player.playerSkill.skillSelect.lastTimeUseThisSkill = System.currentTimeMillis() - 1;
         int coolDown = player.playerSkill.skillSelect.coolDown;
@@ -1763,5 +1813,359 @@ public class SkillService {
                 break;
             }
         }
+    }
+
+    // ==================== DIVINE ASCENSION 120B SKILL IMPLEMENTATIONS ====================
+    private void handleDivineAttackSkill(Player player, Player plTarget, Mob mobTarget, int skillId, boolean miss) {
+        if (plTarget != null) {
+            playerAttackPlayer(player, plTarget, miss);
+        }
+        if (mobTarget != null) {
+            playerAttackMob(player, mobTarget, miss, false);
+        }
+        if (player.mobMe != null) {
+            player.mobMe.attack(plTarget, mobTarget, miss);
+        }
+        int tx = plTarget != null && plTarget.location != null ? plTarget.location.x
+                : (mobTarget != null && mobTarget.location != null ? mobTarget.location.x : (player.location != null ? player.location.x : 0));
+        int ty = plTarget != null && plTarget.location != null ? plTarget.location.y
+                : (mobTarget != null && mobTarget.location != null ? mobTarget.location.y : (player.location != null ? player.location.y : 0));
+        byte tType = plTarget != null ? (byte) 1 : (mobTarget != null ? (byte) 2 : (byte) 0);
+        int tId = plTarget != null ? (int) plTarget.id : (mobTarget != null ? mobTarget.id : -1);
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(player, skillId, tType, tId, tx, ty, 0, (byte) 0);
+        affterUseSkill(player, skillId);
+    }
+
+    private void handleAngelSeal(Player player, Player plTarget, Mob mobTarget) {
+        int tx = player.location != null ? player.location.x : 0;
+        int ty = player.location != null ? player.location.y : 0;
+        byte tType = 0;
+        int tId = -1;
+        if (plTarget != null && canAttackPlayer(player, plTarget)) {
+            tType = 1;
+            tId = (int) plTarget.id;
+            if (plTarget.location != null) {
+                tx = plTarget.location.x;
+                ty = plTarget.location.y;
+            }
+            if (plTarget.effectSkill != null) {
+                plTarget.effectSkill.isAngelSealed = true;
+                plTarget.effectSkill.lastTimeAngelSeal = System.currentTimeMillis();
+                plTarget.effectSkill.timeAngelSeal = 8000;
+                if (plTarget.nPoint != null) {
+                    plTarget.nPoint.calPoint();
+                }
+                services.DivineAscensionService.gI().broadcastDivineState(plTarget);
+            }
+            playerAttackPlayer(player, plTarget, false);
+        }
+        if (mobTarget != null) {
+            if (tType == 0) {
+                tType = 2;
+                tId = mobTarget.id;
+                if (mobTarget.location != null) {
+                    tx = mobTarget.location.x;
+                    ty = mobTarget.location.y;
+                }
+            }
+            playerAttackMob(player, mobTarget, false, false);
+        }
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                player, Skill.VONG_HAO_QUANG_PHONG_AN, tType, tId, tx, ty, 80, (byte) 0);
+        affterUseSkill(player, Skill.VONG_HAO_QUANG_PHONG_AN);
+    }
+
+    private void handleTwelveUniverses(Player player, Player plTarget, Mob mobTarget) {
+        double sec = player.effectSkill != null ? player.effectSkill.getUiChargeSeconds() : 0.0;
+        int mult100 = (int) Math.round((1.0 + Math.min(2.5, sec * 0.083)) * 100.0);
+        int tx = plTarget != null && plTarget.location != null ? plTarget.location.x
+                : (mobTarget != null && mobTarget.location != null ? mobTarget.location.x : (player.location != null ? player.location.x : 0));
+        int ty = plTarget != null && plTarget.location != null ? plTarget.location.y
+                : (mobTarget != null && mobTarget.location != null ? mobTarget.location.y : (player.location != null ? player.location.y : 0));
+        byte tType = plTarget != null ? (byte) 1 : (mobTarget != null ? (byte) 2 : (byte) 0);
+        int tId = plTarget != null ? (int) plTarget.id : (mobTarget != null ? mobTarget.id : -1);
+
+        if (plTarget != null) {
+            playerAttackPlayer(player, plTarget, false);
+        }
+        if (mobTarget != null) {
+            playerAttackMob(player, mobTarget, false, false);
+        }
+        if (player.effectSkill != null && player.effectSkill.isUiReflex) {
+            player.effectSkill.isUiReflex = false;
+            if (player.nPoint != null) {
+                player.nPoint.calPoint();
+            }
+            services.DivineAscensionService.gI().broadcastDivineState(player);
+        }
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                player, Skill.THAP_NHI_VU_TRU_TRAN, tType, tId, tx, ty, mult100, (byte) (mult100 >= 200 ? 0x01 : 0));
+        affterUseSkill(player, Skill.THAP_NHI_VU_TRU_TRAN);
+    }
+
+    private void handleTimeStop(Player player) {
+        int durMs = 3500;
+        if (player.playerIntrinsic != null && player.playerIntrinsic.intrinsic != null && player.playerIntrinsic.intrinsic.id == 29) {
+            durMs += player.playerIntrinsic.intrinsic.param1 * 1000;
+        }
+        long now = System.currentTimeMillis();
+        int tx = player.location != null ? player.location.x : 0;
+        int ty = player.location != null ? player.location.y : 0;
+        int affectedId = -1;
+        byte tType = 0;
+        if (player.zone != null && !MapService.gI().isMapOffline(player.zone.map.mapId)) {
+            for (Player other : new ArrayList<>(player.zone.getHumanoids())) {
+                if (other == null || other == player || other.isDie() || !canAttackPlayer(player, other)) {
+                    continue;
+                }
+                if (Util.getDistance(player, other) <= 380 && other.effectSkill != null) {
+                    other.effectSkill.isTimeStopped = true;
+                    other.effectSkill.lastTimeTimeStop = now;
+                    other.effectSkill.timeTimeStop = durMs;
+                    services.DivineAscensionService.gI().broadcastDivineState(other);
+                    if (affectedId == -1) {
+                        affectedId = (int) other.id;
+                        tType = 1;
+                        if (other.location != null) {
+                            tx = other.location.x;
+                            ty = other.location.y;
+                        }
+                    }
+                }
+            }
+            if (player.zone.mobs != null) {
+                for (Mob mob : new ArrayList<>(player.zone.mobs)) {
+                    if (mob != null && !mob.isDie() && Util.getDistance(player, mob) <= 380 && mob.effectSkill != null) {
+                        mob.effectSkill.setStartBlindDCTT(now, durMs);
+                    }
+                }
+            }
+        }
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                player, Skill.NGUNG_DONG_THOI_GIAN, tType, affectedId, tx, ty, durMs / 100, (byte) 0);
+        affterUseSkill(player, Skill.NGUNG_DONG_THOI_GIAN);
+    }
+
+    private void handleTimeRewind(Player player) {
+        int pct = 55;
+        if (player.playerIntrinsic != null && player.playerIntrinsic.intrinsic != null && player.playerIntrinsic.intrinsic.id == 30) {
+            pct += player.playerIntrinsic.intrinsic.param1;
+        }
+        if (player.setClothes != null && player.setClothes.whis >= 5) {
+            pct += 40;
+        }
+        pct = Math.min(100, pct);
+        if (player.effectSkill != null) {
+            player.effectSkill.isStun = false;
+            player.effectSkill.isTimeStopped = false;
+            player.effectSkill.isAngelSealed = false;
+            player.effectSkill.isHakaiStun = false;
+            player.effectSkill.isLamCham = false;
+        }
+        if (player.nPoint != null) {
+            long hpGain = (long) player.nPoint.hpMax * pct / 100L;
+            long mpGain = (long) player.nPoint.mpMax * pct / 100L;
+            player.nPoint.setHp(Math.min(player.nPoint.hpMax, player.nPoint.hp + hpGain));
+            player.nPoint.setMp(Math.min(player.nPoint.mpMax, player.nPoint.mp + mpGain));
+            player.nPoint.calPoint();
+            PlayerService.gI().sendInfoHpMpMoney(player);
+            Service.gI().Send_Info_NV(player);
+        }
+        int tx = player.location != null ? player.location.x : 0;
+        int ty = player.location != null ? player.location.y : 0;
+        services.DivineAscensionService.gI().broadcastDivineState(player);
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                player, Skill.DAO_NGUOC_THOI_GIAN, (byte) 0, -1, tx, ty, pct, (byte) 0);
+        affterUseSkill(player, Skill.DAO_NGUOC_THOI_GIAN);
+    }
+
+    private void handleUiReflex(Player player) {
+        int durMs = 40_000;
+        if (player.setClothes != null && player.setClothes.merus >= 5) {
+            durMs = 60_000;
+        }
+        if (player.effectSkill != null) {
+            player.effectSkill.isUiReflex = true;
+            player.effectSkill.lastTimeUiReflex = System.currentTimeMillis();
+            player.effectSkill.timeUiReflex = durMs;
+        }
+        if (player.nPoint != null) {
+            player.nPoint.calPoint();
+        }
+        int tx = player.location != null ? player.location.x : 0;
+        int ty = player.location != null ? player.location.y : 0;
+        services.DivineAscensionService.gI().broadcastDivineState(player);
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                player, Skill.BAN_NANG_TU_VE, (byte) 0, -1, tx, ty, durMs / 100, (byte) 0);
+        affterUseSkill(player, Skill.BAN_NANG_TU_VE);
+    }
+
+    private void handleHakaiOverdrive(Player player) {
+        int durMs = 30_000;
+        if (player.effectSkill != null) {
+            player.effectSkill.isHakaiOverdrive = true;
+            player.effectSkill.lastTimeHakaiOverdrive = System.currentTimeMillis();
+            player.effectSkill.timeHakaiOverdrive = durMs;
+        }
+        if (player.nPoint != null) {
+            player.nPoint.calPoint();
+        }
+        int tx = player.location != null ? player.location.x : 0;
+        int ty = player.location != null ? player.location.y : 0;
+        services.DivineAscensionService.gI().broadcastDivineState(player);
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                player, Skill.BAO_NO_THAN_HUY_DIET, (byte) 0, -1, tx, ty, durMs / 100, (byte) 0);
+        affterUseSkill(player, Skill.BAO_NO_THAN_HUY_DIET);
+    }
+
+    private void handleBlackHole(Player player, Player plTarget, Mob mobTarget) {
+        int tx = plTarget != null && plTarget.location != null ? plTarget.location.x
+                : (mobTarget != null && mobTarget.location != null ? mobTarget.location.x : (player.location != null ? player.location.x : 0));
+        int ty = plTarget != null && plTarget.location != null ? plTarget.location.y
+                : (mobTarget != null && mobTarget.location != null ? mobTarget.location.y : (player.location != null ? player.location.y : 0));
+        byte tType = plTarget != null ? (byte) 1 : (mobTarget != null ? (byte) 2 : (byte) 0);
+        int tId = plTarget != null ? (int) plTarget.id : (mobTarget != null ? mobTarget.id : -1);
+        long now = System.currentTimeMillis();
+        if (plTarget != null && canAttackPlayer(player, plTarget)) {
+            if (plTarget.effectSkill != null) {
+                plTarget.effectSkill.isBlackHoleDebuff = true;
+                plTarget.effectSkill.lastTimeBlackHole = now;
+                plTarget.effectSkill.timeBlackHole = 7000;
+                if (plTarget.nPoint != null) {
+                    plTarget.nPoint.calPoint();
+                }
+            }
+            playerAttackPlayer(player, plTarget, false);
+        }
+        if (mobTarget != null) {
+            playerAttackMob(player, mobTarget, false, false);
+        }
+        if (player.zone != null && player.zone.mobs != null) {
+            int extra = 0;
+            for (Mob m : new ArrayList<>(player.zone.mobs)) {
+                if (m != null && m != mobTarget && !m.isDie() && Util.getDistance(m.location.x, m.location.y, tx, ty) <= 220) {
+                    m.injured(player, player.nPoint.getDameAttack(true), false);
+                    if (++extra >= 5) {
+                        break;
+                    }
+                }
+            }
+        }
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                player, Skill.HO_DEN_TRONG_LUC, tType, tId, tx, ty, 70, (byte) 0);
+        affterUseSkill(player, Skill.HO_DEN_TRONG_LUC);
+    }
+
+    private void handleMeteorRain(Player player) {
+        int tx = player.location != null ? player.location.x + 120 : 0;
+        int ty = player.location != null ? player.location.y : 0;
+        int hits = 0;
+        if (player.zone != null && !MapService.gI().isMapOffline(player.zone.map.mapId)) {
+            for (Player other : new ArrayList<>(player.zone.getHumanoids())) {
+                if (other == null || other == player || other.isDie() || !canAttackPlayer(player, other)) {
+                    continue;
+                }
+                if (Util.getDistance(player, other) <= 420) {
+                    playerAttackPlayer(player, other, false);
+                    if (hits == 0 && other.location != null) {
+                        tx = other.location.x;
+                        ty = other.location.y;
+                    }
+                    if (++hits >= 8) {
+                        break;
+                    }
+                }
+            }
+            if (player.zone.mobs != null) {
+                for (Mob m : new ArrayList<>(player.zone.mobs)) {
+                    if (m != null && !m.isDie() && Util.getDistance(player, m) <= 420) {
+                        m.injured(player, player.nPoint.getDameAttack(true), false);
+                        if (hits == 0 && m.location != null) {
+                            tx = m.location.x;
+                            ty = m.location.y;
+                        }
+                        if (++hits >= 8) {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                player, Skill.MUA_THIEN_THACH_DIET_THE, (byte) 0, -1, tx, ty, 10, (byte) 0);
+        affterUseSkill(player, Skill.MUA_THIEN_THACH_DIET_THE);
+    }
+
+    private void handleHakaiSnap(Player player, Player plTarget, Mob mobTarget) {
+        if (player.nPoint != null) {
+            long cost = (long) player.nPoint.hpMax * 10L / 100L;
+            player.nPoint.setHp(Math.max(1L, player.nPoint.hp - cost));
+            PlayerService.gI().sendInfoHpMpMoney(player);
+            Service.gI().Send_Info_NV(player);
+        }
+        int tx = plTarget != null && plTarget.location != null ? plTarget.location.x
+                : (mobTarget != null && mobTarget.location != null ? mobTarget.location.x : (player.location != null ? player.location.x : 0));
+        int ty = plTarget != null && plTarget.location != null ? plTarget.location.y
+                : (mobTarget != null && mobTarget.location != null ? mobTarget.location.y : (player.location != null ? player.location.y : 0));
+        byte tType = plTarget != null ? (byte) 1 : (mobTarget != null ? (byte) 2 : (byte) 0);
+        int tId = plTarget != null ? (int) plTarget.id : (mobTarget != null ? mobTarget.id : -1);
+        if (plTarget != null && canAttackPlayer(player, plTarget)) {
+            if (plTarget.effectSkill != null) {
+                plTarget.effectSkill.isHakaiStun = true;
+                plTarget.effectSkill.lastTimeHakaiStun = System.currentTimeMillis();
+                plTarget.effectSkill.timeHakaiStun = 2500;
+                services.DivineAscensionService.gI().broadcastDivineState(plTarget);
+            }
+            long trueDmg = player.nPoint != null ? player.nPoint.getDameAttack(false) : 1L;
+            plTarget.injured(player, trueDmg, true, false);
+        }
+        if (mobTarget != null) {
+            mobTarget.injured(player, player.nPoint != null ? player.nPoint.getDameAttack(true) : 1L, true);
+        }
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                player, Skill.BUNG_TAY_XOA_SO, tType, tId, tx, ty, 25, services.DivineAscensionService.VFX_FLAG_CRIT_EXEC);
+        affterUseSkill(player, Skill.BUNG_TAY_XOA_SO);
+    }
+
+    private void handleHakaiExecuteSkill(Player player, Player plTarget, Mob mobTarget, int skillId) {
+        int tx = plTarget != null && plTarget.location != null ? plTarget.location.x
+                : (mobTarget != null && mobTarget.location != null ? mobTarget.location.x : (player.location != null ? player.location.x : 0));
+        int ty = plTarget != null && plTarget.location != null ? plTarget.location.y
+                : (mobTarget != null && mobTarget.location != null ? mobTarget.location.y : (player.location != null ? player.location.y : 0));
+        byte tType = plTarget != null ? (byte) 1 : (mobTarget != null ? (byte) 2 : (byte) 0);
+        int tId = plTarget != null ? (int) plTarget.id : (mobTarget != null ? mobTarget.id : -1);
+        byte vfxFlags = 0;
+
+        if (plTarget != null && canAttackPlayer(player, plTarget) && player.nPoint != null && plTarget.nPoint != null) {
+            long baseDmg = player.nPoint.getDameAttack(false);
+            double hpRatio = plTarget.nPoint.hpMax > 0 ? (double) plTarget.nPoint.hp / plTarget.nPoint.hpMax : 1.0;
+            if (skillId == Skill.THIEN_HA_HUY_DIET_CAU) {
+                double mult = 1.0 + Math.min(1.5, (1.0 - hpRatio) * 1.75);
+                baseDmg = (long) Math.min(Integer.MAX_VALUE, baseDmg * mult);
+            } else if (skillId == Skill.HAKAI_TUYET_DIET && hpRatio < 0.20) {
+                baseDmg = (long) Math.min(Integer.MAX_VALUE, baseDmg * 1.6);
+                vfxFlags |= services.DivineAscensionService.VFX_FLAG_CRIT_EXEC;
+            }
+            if (hpRatio < 0.20) {
+                vfxFlags |= services.DivineAscensionService.VFX_FLAG_CRIT_EXEC;
+            }
+            plTarget.injured(player, baseDmg, true, false);
+        }
+        if (mobTarget != null && player.nPoint != null) {
+            long baseDmg = player.nPoint.getDameAttack(true);
+            double hpRatio = mobTarget.point != null && mobTarget.point.maxHp > 0
+                    ? (double) mobTarget.point.hp / mobTarget.point.maxHp : 1.0;
+            if (skillId == Skill.THIEN_HA_HUY_DIET_CAU) {
+                double mult = 1.0 + Math.min(1.5, (1.0 - hpRatio) * 1.75);
+                baseDmg = (long) Math.min(Integer.MAX_VALUE, baseDmg * mult);
+            } else if (skillId == Skill.HAKAI_TUYET_DIET && hpRatio < 0.20) {
+                baseDmg = (long) Math.min(Integer.MAX_VALUE, baseDmg * 1.6);
+                vfxFlags |= services.DivineAscensionService.VFX_FLAG_CRIT_EXEC;
+            }
+            mobTarget.injured(player, baseDmg, true);
+        }
+        services.DivineAscensionService.gI().broadcastDivineSkillVfx(
+                player, skillId, tType, tId, tx, ty, 0, vfxFlags);
+        affterUseSkill(player, skillId);
     }
 }

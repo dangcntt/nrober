@@ -98,6 +98,8 @@ public final class Manager {
     public static final List<Intrinsic> INTRINSIC_TD = new ArrayList<>();
     public static final List<Intrinsic> INTRINSIC_NM = new ArrayList<>();
     public static final List<Intrinsic> INTRINSIC_XD = new ArrayList<>();
+    public static final List<Intrinsic> INTRINSIC_TS = new ArrayList<>();
+    public static final List<Intrinsic> INTRINSIC_HD = new ArrayList<>();
     public static final List<HeadAvatar> HEAD_AVATARS = new ArrayList<>();
     public static final List<BgItem> BG_ITEMS = new ArrayList<>();
     public static final List<FlagBag> FLAGS_BAGS = new ArrayList<>();
@@ -584,7 +586,11 @@ public final class Manager {
                     if (id != nClassId) {
                         nClassId = id;
                         nClass = new NClass();
-                        nClass.name = id == ConstPlayer.TRAI_DAT ? "Trái Đất" : id == ConstPlayer.NAMEC ? "Namếc" : "Xayda";
+                        nClass.name = id == ConstPlayer.TRAI_DAT ? "Trái Đất"
+                                : id == ConstPlayer.NAMEC ? "Namếc"
+                                : id == ConstPlayer.XAYDA ? "Xayda"
+                                : id == 3 ? "Thiên Sứ"
+                                : "Thần Hủy Diệt";
                         nClass.classId = nClassId;
                         NCLASS.add(nClass);
                     }
@@ -685,17 +691,29 @@ public final class Manager {
                     intrinsic.paramTo2 = rs.getShort("param_to_2");
                     intrinsic.icon = rs.getShort("icon");
                     intrinsic.gender = rs.getByte("gender");
-                    switch (intrinsic.gender) {
-                        case ConstPlayer.TRAI_DAT ->
-                            INTRINSIC_TD.add(intrinsic);
-                        case ConstPlayer.NAMEC ->
-                            INTRINSIC_NM.add(intrinsic);
-                        case ConstPlayer.XAYDA ->
-                            INTRINSIC_XD.add(intrinsic);
-                        default -> {
-                            INTRINSIC_TD.add(intrinsic);
-                            INTRINSIC_NM.add(intrinsic);
-                            INTRINSIC_XD.add(intrinsic);
+                    if (intrinsic.id == 0) {
+                        INTRINSIC_TD.add(intrinsic);
+                        INTRINSIC_NM.add(intrinsic);
+                        INTRINSIC_XD.add(intrinsic);
+                        INTRINSIC_TS.add(intrinsic);
+                        INTRINSIC_HD.add(intrinsic);
+                    } else {
+                        switch (intrinsic.gender) {
+                            case ConstPlayer.TRAI_DAT ->
+                                INTRINSIC_TD.add(intrinsic);
+                            case ConstPlayer.NAMEC ->
+                                INTRINSIC_NM.add(intrinsic);
+                            case ConstPlayer.XAYDA ->
+                                INTRINSIC_XD.add(intrinsic);
+                            case ConstPlayer.INTRINSIC_GENDER_THIEN_SU ->
+                                INTRINSIC_TS.add(intrinsic);
+                            case ConstPlayer.INTRINSIC_GENDER_THAN_HUY_DIET ->
+                                INTRINSIC_HD.add(intrinsic);
+                            default -> {
+                                INTRINSIC_TD.add(intrinsic);
+                                INTRINSIC_NM.add(intrinsic);
+                                INTRINSIC_XD.add(intrinsic);
+                            }
                         }
                     }
                     INTRINSICS.add(intrinsic);

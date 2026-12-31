@@ -92,6 +92,9 @@ public class Player implements Runnable {
     public long id;
     public String name;
     public byte gender;
+    public byte divinePath;
+    public byte divineForm;
+    public boolean divineActive;
     public boolean isNewMember;
     public short head;
     public short body;
@@ -1137,6 +1140,9 @@ public class Player implements Runnable {
                 return (short) headId;
             }
         }
+        if (this.divineActive && this.divinePath > 0) {
+            return services.DivineAscensionService.getDivineHeadPart(this.divinePath, this.divineForm);
+        }
         return this.head;
     }
 
@@ -1201,6 +1207,9 @@ public class Player implements Runnable {
             if (body != -1) {
                 return (short) body;
             }
+        }
+        if (this.divineActive && this.divinePath > 0) {
+            return services.DivineAscensionService.getDivineBodyPart(this.divinePath);
         }
         if (inventory != null && inventory.itemsBody.get(0).isNotNullItem()) {
             return inventory.itemsBody.get(0).template.part;
@@ -1269,6 +1278,9 @@ public class Player implements Runnable {
             if (leg != -1) {
                 return (short) leg;
             }
+        }
+        if (this.divineActive && this.divinePath > 0) {
+            return services.DivineAscensionService.getDivineLegPart(this.divinePath);
         }
         if (inventory != null && inventory.itemsBody.get(1).isNotNullItem()) {
             return inventory.itemsBody.get(1).template.part;

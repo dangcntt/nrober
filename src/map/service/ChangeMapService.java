@@ -598,6 +598,7 @@ public class ChangeMapService {
         }
         Service.gI().sendEffAllPlayerMapToMe(player);
         Service.gI().sendEffPlayer(player);
+        services.DivineAscensionService.gI().syncMapOnEnter(player);
         sendEffectMapToMe(player);
         sendEffectMeToMap(player);
         Service.gI().sendEffMabuHoldAllPlayerMapToMe(player);
