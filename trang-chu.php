@@ -105,6 +105,7 @@ require __DIR__ . '/includes/portal_header.php';
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <a class="btn btn-wood" style="flex:1;" href="bang-xep-hang.php">Xem Bảng Xếp Hạng</a>
                 <a class="btn btn-outline" style="flex:1;" href="tai-khoan.php">Quản lý tài khoản</a>
+                <a class="btn btn-gold" style="flex:1;" href="tai-khoan.php#unstuck">Kéo kẹt map</a>
               </div>
             </div>
           </div>

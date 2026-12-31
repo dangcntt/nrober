@@ -39,7 +39,7 @@ function current_account(?PDO $pdo): ?array
         $_SESSION['is_admin'] = ((int)($acc['is_admin'] ?? 0) === 1) ? 1 : 0;
 
         $pStmt = $pdo->prepare(
-            'SELECT p.id, p.name, p.head, p.gender, p.clan_id, p.data_inventory, p.data_point, ' .
+            'SELECT p.id, p.name, p.head, p.gender, p.clan_id, p.data_inventory, p.data_point, p.data_location, ' .
             'p.point_sukien, p.point_maydam, p.total_damage_maydam, p.thachdauwhis, p.rank, c.NAME AS clan_name ' .
             'FROM player p ' .
             'LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 ' .
@@ -51,6 +51,10 @@ function current_account(?PDO $pdo): ?array
         if ($player) {
             $dp = json_decode((string)$player['data_point'], true);
             $inv = json_decode((string)$player['data_inventory'], true);
+            $loc = json_decode((string)($player['data_location'] ?? '[]'), true);
+            $player['map_id'] = is_array($loc) && isset($loc[0]) ? (int)$loc[0] : 0;
+            $player['loc_x'] = is_array($loc) && isset($loc[1]) ? (int)$loc[1] : 300;
+            $player['loc_y'] = is_array($loc) && isset($loc[2]) ? (int)$loc[2] : 336;
             $player['power'] = is_array($dp) && isset($dp[1]) ? (int)$dp[1] : 0;
             $player['tiem_nang'] = is_array($dp) && isset($dp[2]) ? (int)$dp[2] : 0;
             $player['hp_goc'] = is_array($dp) && isset($dp[5]) ? (int)$dp[5] : 0;
