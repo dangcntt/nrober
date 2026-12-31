@@ -196,20 +196,20 @@ define('SITE_TITLE', 'Chú Bé Rồng Online - ' . SERVER_NAME);
 // =========================================================================
 // LINK TẢI GAME (Sửa trực tiếp URL hoặc phiên bản tại đây)
 // =========================================================================
-define('LINK_TAI_IOS', 'https://ios.gomobi.vn/game-ngoc-rong-online');
-define('VERSION_IOS', 'IOS');
+define('LINK_TAI_IOS', 'https://github.com/dangcntt/nrober/releases/download/win64-v2.4.5-prod/TraThuTuoiTho-unsigned.ipa');
+define('VERSION_IOS', 'v2.4.7 IPA');
 
-define('LINK_TAI_PC', 'http://dl.teamobi.com/drive/get/vP');
-define('VERSION_PC', '252');
+define('LINK_TAI_PC', 'https://github.com/dangcntt/nrober/releases/download/win64-v2.4.5-prod/TraThuTuoiTho-Win64.zip');
+define('VERSION_PC', 'v2.4.5');
 
-define('LINK_TAI_ANDROID_APK', 'http://dl.teamobi.com/drive/get/uN');
-define('VERSION_ANDROID_APK', '250');
+define('LINK_TAI_ANDROID_APK', 'https://github.com/dangcntt/nrober/releases/download/win64-v2.4.5-prod/TraThuTuoiTho.apk');
+define('VERSION_ANDROID_APK', 'v2.4.5 APK');
 
-define('LINK_TAI_ANDROID_PLAY', 'https://play.google.com/store/apps/details?id=com.bluedragonss.boysss');
-define('VERSION_ANDROID_PLAY', '252');
+define('LINK_TAI_ANDROID_PLAY', '');
+define('VERSION_ANDROID_PLAY', '');
 
-define('LINK_TAI_JAVA', 'https://wap2.gomobi.vn/game2/jar/116/1');
-define('VERSION_JAVA', '252');
+define('LINK_TAI_JAVA', 'https://github.com/dangcntt/nrober/releases/download/win64-v2.4.5-prod/TraThuTuoiTho.jar');
+define('VERSION_JAVA', 'v2.4.5 JAR');
 
 // =========================================================================
 // LINK CỘNG ĐỒNG (Để trống '' nếu muốn ẩn nút đó trên web)
