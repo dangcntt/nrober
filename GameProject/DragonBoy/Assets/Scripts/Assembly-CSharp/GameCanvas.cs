@@ -1152,6 +1152,8 @@ public class GameCanvas : IActionListener
 	public static void paintBGGameScr(mGraphics g)
 	{
 		g.translate(-g.getTranslateX(), -g.getTranslateY());
+		if (!Char.isLoadingMap && Mod.GameEvents.OnPaintBgGameScr(g))
+			return;
 		int clearColor = 0;
 		if (paintBG && !Char.isLoadingMap)
 		{

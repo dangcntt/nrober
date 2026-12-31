@@ -52,6 +52,12 @@ public class Char : IMapObject
 
 	public int shadowLife;
 
+	internal int prevRenderX;
+
+	internal int prevRenderY;
+
+	internal bool hasPrevRender;
+
 	private readonly List<AfterimageFrame> afterimages = new List<AfterimageFrame>(MAX_AFTERIMAGES);
 
 	public bool isNhapThe;

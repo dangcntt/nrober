@@ -290,16 +290,20 @@ public class mSystem
 		}
 	}
 
+	private const long UnixEpochTicks = 621355968000000000L;
+
 	public static long currentTimeMillis()
 	{
-		DateTime dateTime = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-		return (DateTime.UtcNow.Ticks - dateTime.Ticks) / 10000;
+		return (DateTime.UtcNow.Ticks - UnixEpochTicks) / 10000L;
 	}
 
 	public static void freeData()
 	{
+		float now = Time.realtimeSinceStartup;
+		if (now - lastGccRealtime < 90f)
+			return;
+		lastGccRealtime = now;
 		Resources.UnloadUnusedAssets();
-		GC.Collect();
 	}
 
 	public static sbyte[] convertToSbyte(byte[] scr)

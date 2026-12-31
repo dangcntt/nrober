@@ -6,6 +6,9 @@ public class Mob : IMapObject
 {
     public int countDie;
     public long lastTimeDie;
+    internal int prevRenderX;
+    internal int prevRenderY;
+    internal bool hasPrevRender;
 
     public const sbyte TYPE_DUNG = 0;
 

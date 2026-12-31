@@ -142,6 +142,11 @@ namespace Mod
                 CyberModUI.OpenTab(0);
                 return true;
             }
+            if (trimmed.Equals("bg", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("hinhnen", StringComparison.OrdinalIgnoreCase))
+            {
+                CyberModUI.OpenTab(5);
+                return true;
+            }
             if (trimmed.Equals("ahs", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("hoisinh", StringComparison.OrdinalIgnoreCase))
             {
                 AutoRevive.Toggle();
@@ -232,6 +237,11 @@ namespace Mod
         /// </summary>
         internal static void OnMainStart()
         {
+            try
+            {
+                UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds = 1500000UL;
+            }
+            catch { }
             UIImage.OnStart();
             DynamicLinkManager.Init();
             AnimatedTitleLogo.EnsureStarted();
@@ -986,15 +996,15 @@ namespace Mod
 
         internal static bool OnPaintBgGameScr(mGraphics g)
         {
+            bool hasCustomBg = CustomBackground.HasActiveBackground();
             bool result = false;
-            if (GraphicsReducer.Level > ReduceGraphicsLevel.Off || (CustomBackground.isEnabled && CustomBackground.customBgs.Count > 0))
+            if (GraphicsReducer.Level > ReduceGraphicsLevel.Off || hasCustomBg)
             {
-                //GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.blackTexture, ScaleMode.StretchToFill);
                 g.setColor(0);
                 g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
                 result = true;
             }
-            if (CustomBackground.isEnabled && CustomBackground.customBgs.Count > 0)
+            if (hasCustomBg)
             {
                 CustomBackground.Paint(g);
                 result = true;
@@ -1662,6 +1672,12 @@ namespace Mod
             return false;
         }
 
+        private static readonly GUIContent barTextContent = new GUIContent();
+        private static int lastBarHp = int.MinValue;
+        private static int lastBarMp = int.MinValue;
+        private static string lastBarHpStr = "";
+        private static string lastBarMpStr = "";
+
         private static void DrawOutlinedBarText(mGraphics g, string text, int x, int y, GUIStyle s)
         {
             float sx = x * mGraphics.zoomLevel + (g.isTranslate ? g.translateX : 0);
@@ -1669,14 +1685,15 @@ namespace Mod
             Color prevNormal = s.normal.textColor;
             Color prevHover = s.hover.textColor;
             Color outline = new Color(0f, 0f, 0f, 0.90f);
+            barTextContent.text = text;
             s.normal.textColor = s.hover.textColor = outline;
-            GUI.Label(new Rect(sx - 1f, sy, ScaleGUI.WIDTH, 100f), text, s);
-            GUI.Label(new Rect(sx + 1f, sy, ScaleGUI.WIDTH, 100f), text, s);
-            GUI.Label(new Rect(sx, sy - 1f, ScaleGUI.WIDTH, 100f), text, s);
-            GUI.Label(new Rect(sx, sy + 1f, ScaleGUI.WIDTH, 100f), text, s);
-            GUI.Label(new Rect(sx + 1f, sy + 1f, ScaleGUI.WIDTH, 100f), text, s);
+            GUI.Label(new Rect(sx - 1f, sy, ScaleGUI.WIDTH, 100f), barTextContent, s);
+            GUI.Label(new Rect(sx + 1f, sy, ScaleGUI.WIDTH, 100f), barTextContent, s);
+            GUI.Label(new Rect(sx, sy - 1f, ScaleGUI.WIDTH, 100f), barTextContent, s);
+            GUI.Label(new Rect(sx, sy + 1f, ScaleGUI.WIDTH, 100f), barTextContent, s);
+            GUI.Label(new Rect(sx + 1f, sy + 1f, ScaleGUI.WIDTH, 100f), barTextContent, s);
             s.normal.textColor = s.hover.textColor = Color.yellow;
-            GUI.Label(new Rect(sx, sy, ScaleGUI.WIDTH, 100f), text, s);
+            GUI.Label(new Rect(sx, sy, ScaleGUI.WIDTH, 100f), barTextContent, s);
             s.normal.textColor = prevNormal;
             s.hover.textColor = prevHover;
         }
@@ -1691,19 +1708,29 @@ namespace Mod
             int xMP = xHP;
             int yHP = 4;
             int yMP = 19;
-            string cHP = Utils.FormatWithSIPrefix(Char.myCharz().cHP);
-            string cMP = Utils.FormatWithSIPrefix(Char.myCharz().cMP);
+            int curHp = Char.myCharz().cHP;
+            int curMp = Char.myCharz().cMP;
+            if (curHp != lastBarHp)
+            {
+                lastBarHp = curHp;
+                lastBarHpStr = Utils.FormatWithSIPrefix(curHp);
+            }
+            if (curMp != lastBarMp)
+            {
+                lastBarMp = curMp;
+                lastBarMpStr = Utils.FormatWithSIPrefix(curMp);
+            }
             if (mGraphics.zoomLevel > 1)
             {
                 style.fontSize = (int)(8.5 * mGraphics.zoomLevel);
-                DrawOutlinedBarText(g, cHP, xHP, yHP, style);
+                DrawOutlinedBarText(g, lastBarHpStr, xHP, yHP, style);
                 style.fontSize = 5 * mGraphics.zoomLevel;
-                DrawOutlinedBarText(g, cMP, xMP, yMP, style);
+                DrawOutlinedBarText(g, lastBarMpStr, xMP, yMP, style);
             }
             else
             {
-                mFont.tahoma_7b_yellow.drawString(g, cHP, xHP, yHP, mFont.LEFT, mFont.tahoma_7b_dark);
-                mFont.tahoma_7_yellow.drawString(g, cMP, xMP, yMP, mFont.LEFT, mFont.tahoma_7b_dark);
+                mFont.tahoma_7b_yellow.drawString(g, lastBarHpStr, xHP, yHP, mFont.LEFT, mFont.tahoma_7b_dark);
+                mFont.tahoma_7_yellow.drawString(g, lastBarMpStr, xMP, yMP, mFont.LEFT, mFont.tahoma_7b_dark);
             }
         }
 

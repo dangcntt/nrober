@@ -85,6 +85,8 @@ public class mGraphics
 
 	internal static int lastFlushFrame = -1;
 
+	private static readonly GUIContent sharedLabelContent = new GUIContent();
+
 	internal static void QueueDestroyTexture(Texture tex)
 	{
 		if (tex != null && tex != Texture2D.whiteTexture && !evictedPending.Contains(tex))
@@ -188,6 +190,15 @@ public class mGraphics
 		isTranslate = true;
 		if (translateXf == 0f && translateYf == 0f)
 			isTranslate = false;
+	}
+
+	public void translateScreenPixels(int px, int py)
+	{
+		if (px == 0 && py == 0)
+			return;
+		translateX += px;
+		translateY += py;
+		isTranslate = (translateX != 0 || translateY != 0);
 	}
 
 	public int getTranslateX()
@@ -351,39 +362,46 @@ public class mGraphics
 
 	public void fillRect(int x, int y, int w, int h)
 	{
+		if (w <= 0 || h <= 0)
+			return;
 		x *= zoomLevel;
 		y *= zoomLevel;
 		w *= zoomLevel;
 		h *= zoomLevel;
-		if (w < 0 || h < 0)
-			return;
 		if (isTranslate)
 		{
 			x += translateX;
 			y += translateY;
 		}
-		Texture2D texture2D = GetSolidTexture(r, g, b, a);
-		int num3 = 0;
-		int num4 = 0;
-		int num5 = 0;
-		int num6 = 0;
+		int fx = x;
+		int fy = y;
+		int fw = w;
+		int fh = h;
 		if (isClip)
 		{
-			num3 = clipX;
-			num4 = clipY;
-			num5 = clipW;
-			num6 = clipH;
+			int cX = clipX;
+			int cY = clipY;
 			if (isTranslate)
 			{
-				num3 += clipTX;
-				num4 += clipTY;
+				cX += clipTX;
+				cY += clipTY;
 			}
+			int x2 = fx + fw;
+			int y2 = fy + fh;
+			int cx2 = cX + clipW;
+			int cy2 = cY + clipH;
+			if (fx < cX) fx = cX;
+			if (fy < cY) fy = cY;
+			if (x2 > cx2) x2 = cx2;
+			if (y2 > cy2) y2 = cy2;
+			fw = x2 - fx;
+			fh = y2 - fy;
+			if (fw <= 0 || fh <= 0)
+				return;
 		}
-		if (isClip)
-			GUI.BeginGroup(new Rect(num3, num4, num5, num6));
-		GUI.DrawTexture(new Rect(x - num3, y - num4, w, h), texture2D);
-		if (isClip)
-			GUI.EndGroup();
+		if (fx + fw <= 0 || fy + fh <= 0 || fx >= Screen.width || fy >= Screen.height)
+			return;
+		GUI.DrawTexture(new Rect(fx, fy, fw, fh), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, new Color(r, g, b, Mathf.Clamp01(a)), 0f, 0f);
 	}
 
 	public void setColor(int rgb)
@@ -422,6 +440,8 @@ public class mGraphics
 
 	public void drawString(string s, int x, int y, GUIStyle style)
 	{
+		if (string.IsNullOrEmpty(s))
+			return;
 		x *= zoomLevel;
 		y *= zoomLevel;
 		if (isTranslate)
@@ -435,6 +455,8 @@ public class mGraphics
 		int num4 = 0;
 		if (isClip)
 		{
+			if (clipW <= 0 || clipH <= 0)
+				return;
 			num = clipX;
 			num2 = clipY;
 			num3 = clipW;
@@ -445,9 +467,10 @@ public class mGraphics
 				num2 += clipTY;
 			}
 		}
+		sharedLabelContent.text = s;
 		if (isClip)
 			GUI.BeginGroup(new Rect(num, num2, num3, num4));
-		GUI.Label(new Rect(x - num, y - num2, ScaleGUI.WIDTH, 100f), s, style);
+		GUI.Label(new Rect(x - num, y - num2, ScaleGUI.WIDTH, 100f), sharedLabelContent, style);
 		if (isClip)
 			GUI.EndGroup();
 	}
@@ -465,6 +488,8 @@ public class mGraphics
 
 	public void drawString(string s, int x, int y, GUIStyle style, int w)
 	{
+		if (string.IsNullOrEmpty(s))
+			return;
 		x *= zoomLevel;
 		y *= zoomLevel;
 		if (isTranslate)
@@ -478,6 +503,8 @@ public class mGraphics
 		int num4 = 0;
 		if (isClip)
 		{
+			if (clipW <= 0 || clipH <= 0)
+				return;
 			num = clipX;
 			num2 = clipY;
 			num3 = clipW;
@@ -488,9 +515,10 @@ public class mGraphics
 				num2 += clipTY;
 			}
 		}
+		sharedLabelContent.text = s;
 		if (isClip)
 			GUI.BeginGroup(new Rect(num, num2, num3, num4));
-		GUI.Label(new Rect(x - num, y - num2 - 4, w, 100f), s, style);
+		GUI.Label(new Rect(x - num, y - num2 - 4, w, 100f), sharedLabelContent, style);
 		if (isClip)
 			GUI.EndGroup();
 	}
@@ -673,7 +701,7 @@ public class mGraphics
 
 	public void __drawRegion(Image image, int x0, int y0, int w, int h, int transform, float x, float y, int anchor)
 	{
-		if (image == null)
+		if (image == null || image.texture == null || w <= 0 || h <= 0)
 			return;
 		if (isTranslate)
 		{
@@ -699,6 +727,8 @@ public class mGraphics
 			num6 -= num2;
 		x += num5;
 		y += num6;
+		if (!isClip && transform <= 3 && (x + num <= 0f || y + num2 <= 0f || x >= (float)Screen.width || y >= (float)Screen.height))
+			return;
 		int num10 = 0;
 		int num11 = 0;
 		int num12 = 0;
@@ -760,13 +790,6 @@ public class mGraphics
 			size = new Vector2(w, h);
 			relativePosition = new Vector2(x, y);
 			UpdatePos(3);
-			if (transform == 6)
-				UpdatePos(3);
-			else if (transform == 5)
-			{
-				size = new Vector2(w, h);
-				UpdatePos(3);
-			}
 			if (transform == 5)
 				GUIUtility.RotateAroundPivot(90f, pivot);
 			else if (transform == 6)
@@ -795,14 +818,16 @@ public class mGraphics
 				num15 += num2;
 			}
 		}
-		Graphics.DrawTexture(new Rect(x + num3 + num14 + (float)num16, y + num4 + (float)num17 + num15, num * num7, num2 * (float)num9), image.texture, new Rect(((float)x0 + num3 + num8) / (float)image.texture.width, ((float)image.texture.height - num2 - ((float)y0 + num4)) / (float)image.texture.height, num / (float)image.texture.width, num2 / (float)image.texture.height), 0, 0, 0, 0);
+		float invTw = 1f / (float)image.texture.width;
+		float invTh = 1f / (float)image.texture.height;
+		Graphics.DrawTexture(new Rect(x + num3 + num14 + (float)num16, y + num4 + (float)num17 + num15, num * num7, num2 * (float)num9), image.texture, new Rect(((float)x0 + num3 + num8) * invTw, ((float)image.texture.height - num2 - ((float)y0 + num4)) * invTh, num * invTw, num2 * invTh), 0, 0, 0, 0);
 		if (transform == 5 || transform == 6 || transform == 4 || transform == 7)
 			GUI.matrix = matrixBackup;
 	}
 
 	public void _drawRegion(Image image, float x0, float y0, int w, int h, int transform, int x, int y, int anchor)
 	{
-		if (image == null)
+		if (image == null || image.texture == null || w <= 0 || h <= 0)
 			return;
 		if (isTranslate)
 		{
@@ -828,6 +853,8 @@ public class mGraphics
 			num6 -= num2;
 		x += (int)num5;
 		y += (int)num6;
+		if (!isClip && transform <= 3 && (x + w <= 0 || y + h <= 0 || x >= Screen.width || y >= Screen.height))
+			return;
 		int num10 = 0;
 		int num11 = 0;
 		int num12 = 0;
@@ -889,13 +916,6 @@ public class mGraphics
 			size = new Vector2(w, h);
 			relativePosition = new Vector2(x, y);
 			UpdatePos(3);
-			if (transform == 6)
-				UpdatePos(3);
-			else if (transform == 5)
-			{
-				size = new Vector2(w, h);
-				UpdatePos(3);
-			}
 			if (transform == 5)
 				GUIUtility.RotateAroundPivot(90f, pivot);
 			else if (transform == 6)
@@ -924,7 +944,9 @@ public class mGraphics
 				num15 += num2;
 			}
 		}
-		Graphics.DrawTexture(new Rect((float)x + num3 + num14 + (float)num16, (float)y + num4 + (float)num17 + num15, num * num7, num2 * (float)num9), image.texture, new Rect((x0 + num3 + num8) / (float)image.texture.width, ((float)image.texture.height - num2 - (y0 + num4)) / (float)image.texture.height, num / (float)image.texture.width, num2 / (float)image.texture.height), 0, 0, 0, 0);
+		float invTw = 1f / (float)image.texture.width;
+		float invTh = 1f / (float)image.texture.height;
+		Graphics.DrawTexture(new Rect((float)x + num3 + num14 + (float)num16, (float)y + num4 + (float)num17 + num15, num * num7, num2 * (float)num9), image.texture, new Rect((x0 + num3 + num8) * invTw, ((float)image.texture.height - num2 - (y0 + num4)) * invTh, num * invTw, num2 * invTh), 0, 0, 0, 0);
 		if (transform == 5 || transform == 6 || transform == 4 || transform == 7)
 			GUI.matrix = matrixBackup;
 	}

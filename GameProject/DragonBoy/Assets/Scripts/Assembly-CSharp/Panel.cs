@@ -3108,8 +3108,7 @@ public class Panel : IActionListener, IChatable
 		yMap = getYMap() + yScroll;
 		xMapTask = getXMapTask() + xScroll;
 		yMapTask = getYMapTask() + yScroll;
-		Resources.UnloadUnusedAssets();
-		GC.Collect();
+		mSystem.gcc();
 	}
 
 	internal void setTabTask()

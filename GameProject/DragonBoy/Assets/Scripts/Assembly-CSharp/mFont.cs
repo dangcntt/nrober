@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class mFont
@@ -39,6 +40,22 @@ public class mFont
 	internal string strFont;
 
 	internal int[][] fImages;
+
+	private GUIStyle _styleMeasure;
+
+	private GUIStyle _styleLeft;
+
+	private GUIStyle _styleRight;
+
+	private GUIStyle _styleCenter;
+
+	private Dictionary<string, int> _widthCache;
+
+	private int _widthCacheZoom = -1;
+
+	private Font _widthCacheFont;
+
+	private static readonly GUIContent _sharedContent = new GUIContent();
 
 	public static int yAddFont;
 
@@ -665,11 +682,27 @@ public class mFont
 
 	public int getWidthExactOf(string s)
 	{
+		if (string.IsNullOrEmpty(s))
+			return 0;
 		try
 		{
-			GUIStyle gUIStyle = new GUIStyle();
-			gUIStyle.font = myFont;
-			return (int)gUIStyle.CalcSize(new GUIContent(s)).x / mGraphics.zoomLevel;
+			if (_widthCache == null)
+				_widthCache = new Dictionary<string, int>(128, StringComparer.Ordinal);
+			if (_widthCacheZoom != mGraphics.zoomLevel || _widthCacheFont != myFont || _widthCache.Count >= 512)
+			{
+				_widthCache.Clear();
+				_widthCacheZoom = mGraphics.zoomLevel;
+				_widthCacheFont = myFont;
+			}
+			if (_widthCache.TryGetValue(s, out int cached))
+				return cached;
+			if (_styleMeasure == null)
+				_styleMeasure = new GUIStyle();
+			_styleMeasure.font = myFont;
+			_sharedContent.text = s;
+			int w = (int)_styleMeasure.CalcSize(_sharedContent).x / mGraphics.zoomLevel;
+			_widthCache[s] = w;
+			return w;
 		}
 		catch (Exception ex)
 		{
@@ -689,11 +722,13 @@ public class mFont
 			return height;
 		if (height > 0)
 			return height / mGraphics.zoomLevel;
-		GUIStyle gUIStyle = new GUIStyle();
-		gUIStyle.font = myFont;
+		if (_styleMeasure == null)
+			_styleMeasure = new GUIStyle();
+		_styleMeasure.font = myFont;
 		try
 		{
-			height = (int)gUIStyle.CalcSize(new GUIContent("Adg")).y + 2;
+			_sharedContent.text = "Adg";
+			height = (int)_styleMeasure.CalcSize(_sharedContent).y + 2;
 		}
 		catch (Exception ex)
 		{
@@ -705,32 +740,56 @@ public class mFont
 
 	public void _drawString(mGraphics g, string st, int x0, int y0, int align)
 	{
+		if (string.IsNullOrEmpty(st))
+			return;
 		y0 += yAddFont;
-		GUIStyle gUIStyle = new GUIStyle(GUI.skin.label);
-		gUIStyle.font = myFont;
+		GUIStyle style;
 		float num = 0f;
-		float num2 = 0f;
+		float num2 = y0;
 		switch (align)
 		{
 		case 0:
 			num = x0;
-			num2 = y0;
-			gUIStyle.alignment = TextAnchor.UpperLeft;
+			if (_styleLeft == null)
+			{
+				_styleLeft = new GUIStyle(GUI.skin.label);
+				_styleLeft.alignment = TextAnchor.UpperLeft;
+			}
+			style = _styleLeft;
 			break;
 		case 1:
 			num = x0 - GameCanvas.w;
-			num2 = y0;
-			gUIStyle.alignment = TextAnchor.UpperRight;
+			if (_styleRight == null)
+			{
+				_styleRight = new GUIStyle(GUI.skin.label);
+				_styleRight.alignment = TextAnchor.UpperRight;
+			}
+			style = _styleRight;
 			break;
 		case 2:
 		case 3:
 			num = x0 - GameCanvas.w / 2;
-			num2 = y0;
-			gUIStyle.alignment = TextAnchor.UpperCenter;
+			if (_styleCenter == null)
+			{
+				_styleCenter = new GUIStyle(GUI.skin.label);
+				_styleCenter.alignment = TextAnchor.UpperCenter;
+			}
+			style = _styleCenter;
+			break;
+		default:
+			if (_styleLeft == null)
+			{
+				_styleLeft = new GUIStyle(GUI.skin.label);
+				_styleLeft.alignment = TextAnchor.UpperLeft;
+			}
+			style = _styleLeft;
 			break;
 		}
-		gUIStyle.normal.textColor = gUIStyle.hover.textColor = color1;
-		g.drawString(st, (int)num, (int)num2, gUIStyle);
+		if (style.font != myFont)
+			style.font = myFont;
+		if (style.normal.textColor != color1)
+			style.normal.textColor = style.hover.textColor = color1;
+		g.drawString(st, (int)num, (int)num2, style);
 	}
 
 	public static string[] splitStringSv(string _text, string _searchStr)

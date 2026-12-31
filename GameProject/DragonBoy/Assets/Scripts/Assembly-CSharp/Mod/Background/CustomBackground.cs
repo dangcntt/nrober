@@ -16,9 +16,25 @@ namespace Mod.Background
 {
     internal class CustomBackground : IChatable
     {
+        internal static readonly string[] PresetNames =
+        {
+            "Mặc định Map",
+            "Vũ trụ Đêm",
+            "Hoàng hôn Đỏ",
+            "Cực quang",
+            "Tối giản Dark",
+            "Cyber Neon"
+        };
+
         internal static bool isEnabled;
+        internal static int ActivePresetId { get; private set; }
 
         internal static Dictionary<string, IBackground> customBgs = new Dictionary<string, IBackground>();
+        private static readonly List<string> orderedPaths = new List<string>(8);
+        private static readonly object pendingLock = new object();
+        private static readonly List<string> pendingAddPaths = new List<string>(8);
+        private static readonly Texture2D[] presetTextures = new Texture2D[6];
+
         static ScaleMode _defaultScaleMode = ScaleMode.StretchToFill;
         internal static ScaleMode DefaultScaleMode
         {
@@ -28,9 +44,12 @@ namespace Mod.Background
                 _defaultScaleMode = value;
                 if (_defaultScaleMode > ScaleMode.ScaleToFit)
                     _defaultScaleMode = 0;
-                foreach (var customBg in customBgs.Where(cBG => !overrideScaleMode.ContainsKey(cBG.Key)))
-                    customBg.Value.ScaleMode = _defaultScaleMode;
-
+                for (int i = 0; i < orderedPaths.Count; i++)
+                {
+                    string key = orderedPaths[i];
+                    if (!overrideScaleMode.ContainsKey(key) && customBgs.TryGetValue(key, out IBackground bg) && bg != null)
+                        bg.ScaleMode = _defaultScaleMode;
+                }
             }
         }
         internal static Dictionary<string, ScaleMode> overrideScaleMode = new Dictionary<string, ScaleMode>();
@@ -43,72 +62,303 @@ namespace Mod.Background
         static float speed = 1f;
         static CustomBackground instance = new CustomBackground();
 
-        internal static IBackground CurrentBg => customBgs.ElementAt(bgIndex).Value;
+        internal static IBackground CurrentBg
+        {
+            get
+            {
+                if (orderedPaths.Count == 0)
+                    return null;
+                if (bgIndex < 0 || bgIndex >= orderedPaths.Count)
+                    bgIndex = 0;
+                return customBgs.TryGetValue(orderedPaths[bgIndex], out IBackground bg) ? bg : null;
+            }
+        }
+
+        internal static bool HasActiveBackground() => isEnabled && (ActivePresetId > 0 || orderedPaths.Count > 0);
+
+        internal static int CurrentCustomIndex => bgIndex;
+
+        internal static List<string> GetOrderedPaths() => orderedPaths;
+
+        internal static string GetScaleModeShortName()
+        {
+            switch (DefaultScaleMode)
+            {
+                case ScaleMode.ScaleAndCrop: return "Phủ kín";
+                case ScaleMode.ScaleToFit: return "Vừa khung";
+                default: return "Kéo đầy";
+            }
+        }
+
+        internal static void CycleScaleMode()
+        {
+            ScaleMode next = DefaultScaleMode + 1;
+            if (next > ScaleMode.ScaleToFit)
+                next = ScaleMode.StretchToFill;
+            DefaultScaleMode = next;
+            SaveData();
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo("Tỉ lệ hình nền: " + GetScaleModeShortName(), 0);
+        }
+
+        internal static string GetCurrentDisplayName()
+        {
+            if (!isEnabled)
+                return "Mặc định Map (đang tắt nền riêng)";
+            if (ActivePresetId >= 1 && ActivePresetId < PresetNames.Length)
+                return PresetNames[ActivePresetId];
+            if (orderedPaths.Count > 0)
+            {
+                if (bgIndex < 0 || bgIndex >= orderedPaths.Count)
+                    bgIndex = 0;
+                return Path.GetFileName(orderedPaths[bgIndex]);
+            }
+            return "Chưa chọn ảnh / chủ đề";
+        }
+
+        internal static void SelectPreset(int presetId)
+        {
+            if (presetId <= 0 || presetId >= PresetNames.Length)
+            {
+                StopAllBackgroundVideo();
+                ActivePresetId = 0;
+                isEnabled = false;
+                SaveData();
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Hình nền: Mặc định Map", 0);
+                return;
+            }
+            StopAllBackgroundVideo();
+            ActivePresetId = presetId;
+            isEnabled = true;
+            SaveData();
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo("Đã đổi hình nền: " + PresetNames[presetId], 0);
+        }
+
+        internal static void SelectCustomAt(int index)
+        {
+            if (index < 0 || index >= orderedPaths.Count)
+                return;
+            StopAllBackgroundVideo();
+            ActivePresetId = 0;
+            isEnabled = true;
+            bgIndex = index;
+            lastTimeChangedBg = mSystem.currentTimeMillis();
+            SaveData();
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo("Đã đổi hình nền: " + Path.GetFileName(orderedPaths[index]), 0);
+        }
+
+        internal static void RemoveCustomAt(int index)
+        {
+            if (index < 0 || index >= orderedPaths.Count)
+                return;
+            string path = orderedPaths[index];
+            if (customBgs.TryGetValue(path, out IBackground bg) && bg is BackgroundVideo vid && vid.isPlaying)
+                vid.Stop();
+            customBgs.Remove(path);
+            orderedPaths.RemoveAt(index);
+            overrideScaleMode.Remove(path);
+            if (index < bgIndex)
+                bgIndex--;
+            else if (bgIndex >= orderedPaths.Count)
+                bgIndex = 0;
+            lastTimeChangedBg = mSystem.currentTimeMillis();
+            if (orderedPaths.Count == 0 && ActivePresetId == 0)
+                isEnabled = false;
+            SaveData();
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo("Đã xóa hình nền: " + Path.GetFileName(path), 0);
+        }
+
+        internal static void NextBackground()
+        {
+            if (orderedPaths.Count == 0)
+            {
+                int nextPreset = (ActivePresetId + 1) % PresetNames.Length;
+                SelectPreset(nextPreset);
+                return;
+            }
+            int nextIdx = (ActivePresetId > 0) ? 0 : ((bgIndex + 1) % orderedPaths.Count);
+            SelectCustomAt(nextIdx);
+        }
+
+        internal static void PrevBackground()
+        {
+            if (orderedPaths.Count == 0)
+            {
+                int prevPreset = (ActivePresetId - 1 + PresetNames.Length) % PresetNames.Length;
+                SelectPreset(prevPreset);
+                return;
+            }
+            int prevIdx = (ActivePresetId > 0) ? (orderedPaths.Count - 1) : ((bgIndex - 1 + orderedPaths.Count) % orderedPaths.Count);
+            SelectCustomAt(prevIdx);
+        }
+
+        private static void RebuildOrderedPaths()
+        {
+            orderedPaths.Clear();
+            foreach (string k in customBgs.Keys)
+                orderedPaths.Add(k);
+            if (bgIndex >= orderedPaths.Count)
+                bgIndex = 0;
+        }
+
+        private static Texture2D GetPresetTexture(int id)
+        {
+            if (id < 1 || id >= presetTextures.Length)
+                return null;
+            if (presetTextures[id] != null)
+                return presetTextures[id];
+
+            const int w = 256;
+            const int h = 144;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                anisoLevel = 0
+            };
+            Color[] pixels = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float v = (float)y / (h - 1); // 0 bottom .. 1 top
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (float)x / (w - 1);
+                    Color c;
+                    switch (id)
+                    {
+                        case 1: // Vũ trụ Đêm
+                            c = Color.Lerp(new Color(0.05f, 0.04f, 0.14f), new Color(0.01f, 0.02f, 0.07f), v);
+                            float neb = Mathf.Exp(-Mathf.Pow((u - 0.62f) * 2.4f, 2f) - Mathf.Pow((v - 0.58f) * 3.0f, 2f));
+                            float neb2 = Mathf.Exp(-Mathf.Pow((u - 0.28f) * 2.8f, 2f) - Mathf.Pow((v - 0.42f) * 3.2f, 2f));
+                            c += new Color(0.18f, 0.06f, 0.32f, 0f) * neb * 0.85f;
+                            c += new Color(0.04f, 0.20f, 0.35f, 0f) * neb2 * 0.7f;
+                            break;
+                        case 2: // Hoàng hôn Đỏ
+                            if (v < 0.45f)
+                                c = Color.Lerp(new Color(0.22f, 0.06f, 0.16f), new Color(0.86f, 0.34f, 0.20f), v / 0.45f);
+                            else
+                                c = Color.Lerp(new Color(0.86f, 0.34f, 0.20f), new Color(0.16f, 0.09f, 0.28f), (v - 0.45f) / 0.55f);
+                            float sun = Mathf.Exp(-Mathf.Pow((u - 0.50f) * 5.2f, 2f) - Mathf.Pow((v - 0.42f) * 7.0f, 2f));
+                            c = Color.Lerp(c, new Color(1.00f, 0.85f, 0.45f), sun * 0.85f);
+                            break;
+                        case 3: // Cực quang
+                            c = Color.Lerp(new Color(0.02f, 0.06f, 0.12f), new Color(0.01f, 0.03f, 0.08f), v);
+                            float wave = 0.58f + 0.10f * Mathf.Sin(u * 6.5f) + 0.05f * Mathf.Cos(u * 13f);
+                            float band = Mathf.Exp(-Mathf.Pow((v - wave) * 6.0f, 2f));
+                            Color aur = Color.Lerp(new Color(0.10f, 0.92f, 0.62f), new Color(0.32f, 0.52f, 0.98f), u);
+                            c += aur * band * 0.55f;
+                            break;
+                        case 4: // Tối giản Dark
+                            c = Color.Lerp(new Color(0.07f, 0.09f, 0.13f), new Color(0.03f, 0.04f, 0.07f), v);
+                            float glow = Mathf.Exp(-Mathf.Pow((u - 0.5f) * 2.0f, 2f) - Mathf.Pow((v - 0.55f) * 2.2f, 2f));
+                            c += new Color(0.06f, 0.09f, 0.14f, 0f) * glow * 0.6f;
+                            break;
+                        default: // 5: Cyber Neon
+                            c = Color.Lerp(new Color(0.12f, 0.03f, 0.22f), new Color(0.02f, 0.04f, 0.13f), v);
+                            float neon = Mathf.Exp(-Mathf.Pow((v - 0.30f) * 9.0f, 2f));
+                            c += new Color(0.88f, 0.16f, 0.68f, 0f) * neon * 0.42f;
+                            if (v < 0.32f && ((x % 16 == 0) || (y % 8 == 0)))
+                                c += new Color(0.14f, 0.80f, 0.95f, 0f) * (0.18f * (1f - v / 0.32f));
+                            break;
+                    }
+                    c.a = 1f;
+                    pixels[y * w + x] = c;
+                }
+            }
+            if (id == 1 || id == 3)
+            {
+                System.Random rng = new System.Random(id * 9973);
+                int stars = id == 1 ? 150 : 75;
+                for (int s = 0; s < stars; s++)
+                {
+                    int sx = rng.Next(0, w);
+                    int sy = rng.Next(h / 4, h);
+                    float br = 0.55f + (float)rng.NextDouble() * 0.45f;
+                    pixels[sy * w + sx] = Color.Lerp(pixels[sy * w + sx], new Color(br, br, Mathf.Min(1f, br + 0.08f), 1f), 0.9f);
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            presetTextures[id] = tex;
+            return tex;
+        }
 
         internal static void ShowMenu()
         {
             new MenuBuilder()
                 .setChatPopup(Strings.customBgChatPopup)
-                .addItem(customBgs.Count > 0, Strings.customBgOpenBgList, new MenuAction(() => CustomPanelMenu.Show(new CustomPanelMenuConfig()
+                .addItem(orderedPaths.Count > 0, Strings.customBgOpenBgList, new MenuAction(() => CustomPanelMenu.Show(new CustomPanelMenuConfig()
                 {
                     SetTabAction = SetTabCustomBackgroundPanel,
-                    DoFireItemAction = DoFireCustomBackgroundListPanel, 
+                    DoFireItemAction = DoFireCustomBackgroundListPanel,
                     PaintTabHeaderAction = PaintTabHeader,
                     PaintAction = PaintCustomBackgroundPanel
                 })))
                 .addItem(Strings.customBgAddNewBg, new MenuAction(SelectBackgrounds))
-                .addItem(customBgs.Count > 0, Strings.customBgRemoveAll, new MenuAction(() =>
-                    {
-                        foreach (BackgroundVideo backgroundVideo in customBgs.OfType<BackgroundVideo>())
-                            backgroundVideo.Stop();
-                        customBgs.Clear();
-                        GameScr.info1.addInfo(Strings.customBgAllBgRemoved + '!', 0);
-                    }))
-                .addItem(Strings.customBgAutoChangeBg + ": " + Strings.OnOffStatus(isChangeBg), new MenuAction(() => 
+                .addItem(orderedPaths.Count > 0, Strings.customBgRemoveAll, new MenuAction(() =>
+                {
+                    foreach (BackgroundVideo backgroundVideo in customBgs.Values.OfType<BackgroundVideo>())
+                        backgroundVideo.Stop();
+                    customBgs.Clear();
+                    orderedPaths.Clear();
+                    bgIndex = 0;
+                    if (ActivePresetId == 0)
+                        isEnabled = false;
+                    SaveData();
+                    GameScr.info1.addInfo(Strings.customBgAllBgRemoved + '!', 0);
+                }))
+                .addItem(Strings.customBgAutoChangeBg + ": " + Strings.OnOffStatus(isChangeBg), new MenuAction(() =>
                 {
                     isChangeBg = !isChangeBg;
                     lastTimeChangedBg = mSystem.currentTimeMillis();
-                    GameScr.info1.addInfo(Strings.customBgAutoChangeBg + ": " + Strings.OnOffStatus(isChangeBg), 0); 
+                    SaveData();
+                    GameScr.info1.addInfo(Strings.customBgAutoChangeBg + ": " + Strings.OnOffStatus(isChangeBg), 0);
                 }))
-                .addItem(Strings.customBgDefaultScaleModeTitle + ": " + DefaultScaleMode.GetName(), new MenuAction(() => 
+                .addItem(Strings.customBgDefaultScaleModeTitle + ": " + DefaultScaleMode.GetName(), new MenuAction(() =>
                 {
-                    DefaultScaleMode++;
-                    GameScr.info1.addInfo(Strings.customBgDefaultScaleModeTitle + ": " + DefaultScaleMode.GetName(), 0); 
+                    CycleScaleMode();
                 }))
                 .addItem(Strings.customBgSetTimeChange, new MenuAction(() =>
-                { 
+                {
                     ChatTextField.gI().strChat = Strings.inputTimeChangeBg;
-                    ChatTextField.gI().tfChat.name = Strings.inputTimeChangeBgHint; 
+                    ChatTextField.gI().tfChat.name = Strings.inputTimeChangeBgHint;
                     ChatTextField.gI().tfChat.setIputType(TField.INPUT_TYPE_NUMERIC);
-                    ChatTextField.gI().startChat2(instance, string.Empty); 
+                    ChatTextField.gI().startChat2(instance, string.Empty);
                 }))
-                .addItem(Strings.customBgChangeGifSpeed, new MenuAction(() => 
-                { 
+                .addItem(Strings.customBgChangeGifSpeed, new MenuAction(() =>
+                {
                     ChatTextField.gI().strChat = Strings.customBgInputGifSpeed;
-                    ChatTextField.gI().tfChat.name = Strings.speed; 
+                    ChatTextField.gI().tfChat.name = Strings.speed;
                     ChatTextField.gI().tfChat.setIputType(TField.INPUT_TYPE_ANY);
-                    ChatTextField.gI().startChat2(instance, string.Empty); 
-                    ChatTextField.gI().tfChat.setText(speed.ToString()); 
+                    ChatTextField.gI().startChat2(instance, string.Empty);
+                    ChatTextField.gI().tfChat.setText(speed.ToString());
                 }))
                 .start();
         }
 
         internal static void StopAllBackgroundVideo()
         {
-            foreach (BackgroundVideo backgroundVideo in customBgs.Values.OfType<BackgroundVideo>().Where(v => v.isPlaying))
-                backgroundVideo.Stop();
+            foreach (BackgroundVideo backgroundVideo in customBgs.Values.OfType<BackgroundVideo>())
+            {
+                if (backgroundVideo.isPlaying)
+                    backgroundVideo.Stop();
+            }
         }
 
         internal static void SelectBackgrounds()
         {
-            string[] paths = null;
             new Thread(delegate ()
             {
+                string[] paths = null;
 #if UNITY_STANDALONE || UNITY_EDITOR
                 ExtensionFilter[] extensions = new ExtensionFilter[]
                 {
-                    new ExtensionFilter(Strings.imageVideoFile, "png", "jpg", "jpeg", "gif", "mp4" ),
-                    new ExtensionFilter(Strings.allFileTypes, "*" ),
+                    new ExtensionFilter(Strings.imageVideoFile, "png", "jpg", "jpeg", "gif", "mp4"),
+                    new ExtensionFilter(Strings.allFileTypes, "*"),
                 };
                 paths = StandaloneFileBrowser.OpenFilePanel(Strings.customBgSelectBgFiles, "", extensions, true);
 #elif UNITY_ANDROID
@@ -116,62 +366,119 @@ namespace Mod.Background
 #endif
                 if (paths == null || paths.Length == 0)
                     return;
-                foreach (string path in paths)
-                    customBgs.Add(path, null);
-                isAllBgsLoaded = false;
+                lock (pendingLock)
+                {
+                    for (int i = 0; i < paths.Length; i++)
+                    {
+                        if (!string.IsNullOrEmpty(paths[i]))
+                            pendingAddPaths.Add(paths[i]);
+                    }
+                }
             })
             { IsBackground = true }.Start();
         }
 
         internal static void Update()
         {
-            if (!isAllBgsLoaded)
+            string lastAddedPath = null;
+            lock (pendingLock)
             {
-                List<string> paths = new List<string>(customBgs.Keys);
-                for (int i = paths.Count - 1; i >= 0; i--)
+                if (pendingAddPaths.Count > 0)
                 {
-                    string path = paths[i];
-                    try
+                    for (int i = 0; i < pendingAddPaths.Count; i++)
                     {
-                        if (customBgs[path] != null && customBgs[path].IsLoaded)
-                            continue;
-                        if (path.EndsWith(".gif"))
-                            customBgs[path] = new GifImage(path);
-                        else if (path.EndsWith(".mp4"))
-                            customBgs[path] = new BackgroundVideo(path);
-                        else
-                            customBgs[path] = new StaticImage(path);
-                        if (overrideScaleMode.ContainsKey(path))
-                            customBgs[path].ScaleMode = overrideScaleMode[path];
-                        else
-                            customBgs[path].ScaleMode = DefaultScaleMode;
+                        string p = pendingAddPaths[i];
+                        if (!customBgs.ContainsKey(p))
+                        {
+                            customBgs[p] = null;
+                            orderedPaths.Add(p);
+                        }
+                        lastAddedPath = p;
                     }
-                    catch (FileNotFoundException)
-                    {
-                        customBgs.Remove(path);
-                    }
-                    catch (IsolatedStorageException)
-                    {
-                        customBgs.Remove(path);
-                    }
-                    catch (Exception ex) { Debug.LogException(ex); }
+                    pendingAddPaths.Clear();
+                    isAllBgsLoaded = false;
                 }
-                lastTimeChangedBg = mSystem.currentTimeMillis();
-                isAllBgsLoaded = true;
-                SaveData();
             }
+
+            if (isAllBgsLoaded)
+                return;
+
+            for (int i = orderedPaths.Count - 1; i >= 0; i--)
+            {
+                string path = orderedPaths[i];
+                try
+                {
+                    if (customBgs.TryGetValue(path, out IBackground existing) && existing != null && existing.IsLoaded)
+                        continue;
+                    IBackground loaded;
+                    if (path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+                        loaded = new GifImage(path);
+                    else if (path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+                        loaded = new BackgroundVideo(path);
+                    else
+                        loaded = new StaticImage(path);
+
+                    loaded.ScaleMode = overrideScaleMode.TryGetValue(path, out ScaleMode sm) ? sm : DefaultScaleMode;
+                    customBgs[path] = loaded;
+                }
+                catch (FileNotFoundException)
+                {
+                    customBgs.Remove(path);
+                    orderedPaths.RemoveAt(i);
+                }
+                catch (IsolatedStorageException)
+                {
+                    customBgs.Remove(path);
+                    orderedPaths.RemoveAt(i);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogException(ex);
+                    customBgs.Remove(path);
+                    orderedPaths.RemoveAt(i);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(lastAddedPath))
+            {
+                int idx = orderedPaths.IndexOf(lastAddedPath);
+                if (idx >= 0)
+                {
+                    StopAllBackgroundVideo();
+                    ActivePresetId = 0;
+                    isEnabled = true;
+                    bgIndex = idx;
+                    if (GameScr.info1 != null)
+                        GameScr.info1.addInfo("Đã đổi hình nền: " + Path.GetFileName(lastAddedPath), 0);
+                }
+            }
+            if (bgIndex >= orderedPaths.Count)
+                bgIndex = 0;
+            lastTimeChangedBg = mSystem.currentTimeMillis();
+            isAllBgsLoaded = true;
+            SaveData();
         }
 
         internal static void Paint(mGraphics g)
         {
-            if (!isEnabled || customBgs.Count <= 0)
+            if (!isEnabled)
                 return;
             try
             {
-                if (bgIndex >= customBgs.Count)
+                if (ActivePresetId >= 1 && ActivePresetId < presetTextures.Length)
+                {
+                    Texture2D presetTex = GetPresetTexture(ActivePresetId);
+                    if (presetTex != null)
+                        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), presetTex, ScaleMode.StretchToFill);
+                    return;
+                }
+
+                if (orderedPaths.Count <= 0)
+                    return;
+                if (bgIndex < 0 || bgIndex >= orderedPaths.Count)
                     bgIndex = 0;
-                IBackground background = customBgs.ElementAt(bgIndex).Value;
-                if (background == null)
+                string key = orderedPaths[bgIndex];
+                if (!customBgs.TryGetValue(key, out IBackground background) || background == null)
                     return;
                 if (background is BackgroundVideo backgroundVideo && !backgroundVideo.isPlaying)
                 {
@@ -182,22 +489,25 @@ namespace Mod.Background
                 if (background is GifImage gif && gif.speed != speed)
                     gif.speed = speed;
                 background.Paint(g, 0, 0);
-                if (isChangeBg)
+
+                if (isChangeBg && orderedPaths.Count > 1)
                 {
-                    if (mSystem.currentTimeMillis() - lastTimeChangedBg > intervalChangeBg - 2000)
+                    long now = mSystem.currentTimeMillis();
+                    if (now - lastTimeChangedBg > intervalChangeBg - 2000)
                     {
-                        int index = bgIndex + 1;
-                        if (index >= customBgs.Count)
-                            index = 0;
-                        if (customBgs.ElementAt(index).Value is BackgroundVideo backgroundVideo1 && !backgroundVideo1.isPreparing && !backgroundVideo1.IsLoaded)
-                            backgroundVideo1.Prepare();
+                        int nextIdx = (bgIndex + 1) % orderedPaths.Count;
+                        if (customBgs.TryGetValue(orderedPaths[nextIdx], out IBackground nextBg)
+                            && nextBg is BackgroundVideo nextVid && !nextVid.isPreparing && !nextVid.IsLoaded)
+                        {
+                            nextVid.Prepare();
+                        }
                     }
-                    if (mSystem.currentTimeMillis() - lastTimeChangedBg > intervalChangeBg)
+                    if (now - lastTimeChangedBg > intervalChangeBg)
                     {
-                        lastTimeChangedBg = mSystem.currentTimeMillis();
-                        if (background is BackgroundVideo backgroundVideo1 && backgroundVideo1.isPlaying)
-                            backgroundVideo1.Stop();
-                        bgIndex++;
+                        lastTimeChangedBg = now;
+                        if (background is BackgroundVideo curVid && curVid.isPlaying)
+                            curVid.Stop();
+                        bgIndex = (bgIndex + 1) % orderedPaths.Count;
                     }
                 }
             }
@@ -209,22 +519,23 @@ namespace Mod.Background
             g.setClip(GameCanvas.panel.xScroll, GameCanvas.panel.yScroll, GameCanvas.panel.wScroll, GameCanvas.panel.hScroll);
             g.translate(0, -GameCanvas.panel.cmy);
             g.setColor(0);
-            if (customBgs.Count != GameCanvas.panel.currentListLength)
+            if (orderedPaths.Count != GameCanvas.panel.currentListLength)
                 return;
             int offset = Math.Max(panel.cmy / panel.ITEM_HEIGHT, 0);
             for (int i = offset; i < Mathf.Clamp(offset + panel.hScroll / panel.ITEM_HEIGHT + 2, 0, panel.currentListLength); i++)
             {
+                string path = orderedPaths[i];
                 int xScroll = GameCanvas.panel.xScroll;
                 int yScroll = GameCanvas.panel.yScroll + i * GameCanvas.panel.ITEM_HEIGHT;
                 int wScroll = GameCanvas.panel.wScroll;
                 int itemHeight = GameCanvas.panel.ITEM_HEIGHT - 1;
-                if (bgIndex == i)
+                if (ActivePresetId == 0 && bgIndex == i)
                     g.setColor((i != GameCanvas.panel.selected) ? new Color(.5f, 1, 0) : new Color(.375f, .75f, 0));
                 else
                     g.setColor((i != GameCanvas.panel.selected) ? 0xE7DFD2 : 0xF9FF4A);
                 g.fillRect(xScroll, yScroll, wScroll, itemHeight);
-                mFont.tahoma_7_green2.drawString(g, i + 1 + ". " + Path.GetFileName(customBgs.ElementAt(i).Key), xScroll + 5, yScroll, 0);
-                mFont.tahoma_7_blue.drawString(g, $"{Strings.fullPath}: {customBgs.ElementAt(i).Key}", xScroll + 5, yScroll + 11, 0);
+                mFont.tahoma_7_green2.drawString(g, i + 1 + ". " + Path.GetFileName(path), xScroll + 5, yScroll, 0);
+                mFont.tahoma_7_blue.drawString(g, $"{Strings.fullPath}: {path}", xScroll + 5, yScroll + 11, 0);
             }
             GameCanvas.panel.paintScrollArrow(g);
         }
@@ -236,63 +547,51 @@ namespace Mod.Background
         internal static void DoFireCustomBackgroundListPanel(Panel panel)
         {
             int selected = panel.selected;
-            if (selected < 0)
+            if (selected < 0 || selected >= orderedPaths.Count)
                 return;
-            KeyValuePair<string, IBackground> customBg = customBgs.ElementAt(selected);
+            string key = orderedPaths[selected];
+            IBackground val = customBgs.TryGetValue(key, out IBackground b) ? b : null;
             new MenuBuilder()
-                .addItem(bgIndex != selected, Strings.customBgSwitchToThisBg, new MenuAction(() =>
+                .addItem(ActivePresetId != 0 || bgIndex != selected, Strings.customBgSwitchToThisBg, new MenuAction(() =>
                 {
-                    StopAllBackgroundVideo();
-                    bgIndex = selected;
-                    lastTimeChangedBg = mSystem.currentTimeMillis();
+                    SelectCustomAt(selected);
                 }))
                 .addItem(Strings.delete, new MenuAction(() =>
                 {
-                    if (customBg.Value is BackgroundVideo videoBackground && videoBackground.isPlaying)
-                        videoBackground.Stop();
-                    string bgFileName = customBg.Key;
-                    customBgs.Remove(customBg.Key);
-                    if (selected < bgIndex)
-                    {
-                        bgIndex--;
-                        lastTimeChangedBg = mSystem.currentTimeMillis();
-                    }
-                    else if (selected == bgIndex && customBgs.Count == bgIndex)
-                    {
-                        bgIndex = 0;
-                        lastTimeChangedBg = mSystem.currentTimeMillis();
-                    }
-                    GameScr.info1.addInfo(string.Format(Strings.customBgRemovedBg, bgFileName) + '!', 0);
+                    RemoveCustomAt(selected);
                     SetTabCustomBackgroundPanel(panel);
+                }))
+                .addItem(val != null, Strings.customBgScaleMode + ": " + (val != null ? val.ScaleMode.GetName() : ""), new MenuAction(() =>
+                {
+                    if (val == null) return;
+                    if (overrideScaleMode.ContainsKey(key))
+                        overrideScaleMode[key]++;
+                    else
+                        overrideScaleMode.Add(key, val.ScaleMode + 1);
+                    if (overrideScaleMode[key] > ScaleMode.ScaleToFit)
+                        overrideScaleMode[key] = 0;
+                    val.ScaleMode = overrideScaleMode[key];
+                    SaveData();
+                    GameScr.info1.addInfo(Strings.customBgScaleMode + ": " + overrideScaleMode[key].GetName(), 0);
+                }))
+                .addItem(val != null && overrideScaleMode.ContainsKey(key), Strings.customBgResetScaleModeToDefault, new MenuAction(() =>
+                {
+                    if (overrideScaleMode.ContainsKey(key))
+                        overrideScaleMode.Remove(key);
+                    if (val != null)
+                        val.ScaleMode = DefaultScaleMode;
                     SaveData();
                 }))
-                .addItem(Strings.customBgScaleMode + ": " + customBg.Value.ScaleMode.GetName(), new MenuAction(() =>
-                {
-                    if (overrideScaleMode.ContainsKey(customBg.Key))
-                        overrideScaleMode[customBg.Key]++;
-                    else
-                        overrideScaleMode.Add(customBg.Key, customBg.Value.ScaleMode + 1);
-                    if (overrideScaleMode[customBg.Key] > ScaleMode.ScaleToFit)
-                        overrideScaleMode[customBg.Key] = 0;
-                    customBg.Value.ScaleMode = overrideScaleMode[customBg.Key];
-                    GameScr.info1.addInfo(Strings.customBgScaleMode + ": " + overrideScaleMode[customBg.Key].GetName(), 0);
-                }))
-                .addItem(overrideScaleMode.ContainsKey(customBg.Key), Strings.customBgResetScaleModeToDefault, new MenuAction(() =>
-                    {
-                        if (overrideScaleMode.ContainsKey(customBg.Key))
-                            overrideScaleMode.Remove(customBg.Key);
-                        customBg.Value.ScaleMode = DefaultScaleMode;
-                    }))
                 .setPos(panel.X, (selected + 1) * panel.ITEM_HEIGHT - panel.cmy + panel.yScroll)
                 .start();
-            string fileName = Path.GetFileName(customBg.Key);
+            string fileName = Path.GetFileName(key);
             panel.cp = new ChatPopup();
             panel.cp.isClip = false;
             panel.cp.sayWidth = 180;
             panel.cp.cx = 3 + panel.X;
             if (panel.X != 0)
                 panel.cp.cx -= Res.abs(panel.cp.sayWidth - panel.W) + 8;
-            panel.cp.says = mFont.tahoma_7_red.splitFontArray("|0|2|" + fileName + "\n--\n|6|" + Strings.fullPath + ": " + customBg.Key, panel.cp.sayWidth - 10);
+            panel.cp.says = mFont.tahoma_7_red.splitFontArray("|0|2|" + fileName + "\n--\n|6|" + Strings.fullPath + ": " + key, panel.cp.sayWidth - 10);
             panel.cp.delay = 10000000;
             panel.cp.c = null;
             panel.cp.sayRun = 7;
@@ -320,32 +619,39 @@ namespace Mod.Background
         {
             try
             {
+                overrideScaleMode.Clear();
+                customBgs.Clear();
+                orderedPaths.Clear();
                 if (Utils.TryLoadDataString("custom_bg_override_scale_modes", out string str))
                 {
                     foreach (string item in str.Split(Environment.NewLine.ToCharArray(), StringSplitOptions.RemoveEmptyEntries))
                     {
                         string[] data = item.Split('|');
-                        overrideScaleMode.Add(data[0], Enum.Parse<ScaleMode>(data[1]));
+                        if (data.Length >= 2 && Enum.TryParse(data[1], out ScaleMode parsed))
+                            overrideScaleMode[data[0]] = parsed;
                     }
                 }
                 if (Utils.TryLoadDataString("custom_bg_paths", out string bgPaths))
                 {
                     foreach (string path in bgPaths.Split('|'))
                     {
-                        if (!string.IsNullOrEmpty(path))
-                            customBgs.Add(path, null);
+                        if (!string.IsNullOrEmpty(path) && !customBgs.ContainsKey(path))
+                            customBgs[path] = null;
                     }
                 }
+                RebuildOrderedPaths();
                 isAllBgsLoaded = false;
                 Utils.TryLoadDataBool("custom_bg_change", out isChangeBg);
                 if (Utils.TryLoadDataLong("custom_bg_index", out long value))
                     bgIndex = (int)value;
+                if (Utils.TryLoadDataLong("custom_bg_preset", out long presetVal))
+                    ActivePresetId = Mathf.Clamp((int)presetVal, 0, PresetNames.Length - 1);
                 if (Utils.TryLoadDataLong("custom_bg_default_scale_mode", out long value2))
                     _defaultScaleMode = (ScaleMode)(int)value2;
-                if (bgIndex >= customBgs.Count)
+                if (bgIndex >= orderedPaths.Count || bgIndex < 0)
                     bgIndex = 0;
                 if (Utils.TryLoadDataDouble("custom_bg_gif_speed", out double value3))
-                    speed = Mathf.Clamp((float)value3, 0, 100);
+                    speed = Mathf.Clamp((float)value3, 0.1f, 100f);
                 if (Utils.TryLoadDataLong("custom_bg_interval", out long value4))
                     intervalChangeBg = (int)value4;
             }
@@ -354,10 +660,11 @@ namespace Mod.Background
 
         internal static void SaveData()
         {
-            string data = string.Join("|", customBgs.Keys.ToArray());
+            string data = string.Join("|", orderedPaths.ToArray());
             Utils.SaveData("custom_bg_paths", data);
             Utils.SaveData("custom_bg_change", isChangeBg);
             Utils.SaveData("custom_bg_index", bgIndex);
+            Utils.SaveData("custom_bg_preset", ActivePresetId);
             Utils.SaveData("custom_bg_gif_speed", speed);
             Utils.SaveData("custom_bg_interval", intervalChangeBg);
             Utils.SaveData("custom_bg_default_scale_mode", (int)DefaultScaleMode);
@@ -367,10 +674,9 @@ namespace Mod.Background
         internal static void SetState(bool value)
         {
             isEnabled = value;
-            if (value)
-                return;
-            foreach (BackgroundVideo backgroundVideo in customBgs.Values.Where((background) => background is BackgroundVideo))
-                backgroundVideo.Stop();
+            if (!value)
+                StopAllBackgroundVideo();
+            SaveData();
         }
 
         public void onChatFromMe(string text, string to)
@@ -409,7 +715,7 @@ namespace Mod.Background
                         GameCanvas.startOKDlg(string.Format(Strings.inputNumberMustBeBiggerThanOrEqual, 10) + '!');
                     else
                     {
-                        intervalChangeBg = value;
+                        intervalChangeBg = value * 1000;
                         GameScr.info1.addInfo(string.Format(Strings.valueChanged, Strings.setTimeChangeCustomBgTitle.ToLower(), value) + '!', 0);
                         SaveData();
                     }

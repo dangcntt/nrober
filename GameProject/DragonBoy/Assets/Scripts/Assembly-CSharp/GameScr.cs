@@ -1819,6 +1819,7 @@ public class GameScr : mScreen, IChatable
 			cmy = (cmtoY = 0);
 		if (cmy > cmyLim)
 			cmy = (cmtoY = cmyLim);
+		Mod.Graphics.RenderSmooth.SnapCamera();
 		gssx = cmx / TileMap.size - 1;
 		if (gssx < 0)
 			gssx = 0;
@@ -4528,6 +4529,7 @@ public class GameScr : mScreen, IChatable
 		if ((isRongThanXuatHien || isFireWorks) && TileMap.bgID != 3)
 			paintBlackSky(g);
 		GameCanvas.debug("PA3", 1);
+		Mod.Graphics.RenderSmooth.BeginFrame();
 		if (shock_scr > 0)
 		{
 			g.translate(-cmx + shock_x[shock_scr % shock_x.Length], -cmy + shock_y[shock_scr % shock_y.Length]);
@@ -4539,6 +4541,7 @@ public class GameScr : mScreen, IChatable
 		}
 		else
 			g.translate(-cmx, -cmy);
+		g.translateScreenPixels(Mod.Graphics.RenderSmooth.CamPixelOffsetX, Mod.Graphics.RenderSmooth.CamPixelOffsetY);
 		if (isSuperPower)
 			g.translate((GameCanvas.gameTick % 3 != 0) ? (-3) : 3, 0);
 		BackgroudEffect.paintBehindTileAll(g);
@@ -4599,13 +4602,26 @@ public class GameScr : mScreen, IChatable
 				Cout.LogError("Loi ham paint char gamesc: " + ex.ToString());
 			}
 			if (char2 != null && (!GameCanvas.panel.isShow || !GameCanvas.panel.isTypeShop()) && char2.isShadown)
+			{
+				Mod.Graphics.RenderSmooth.GetEntityOffset(char2.hasPrevRender, char2.prevRenderX, char2.cx, char2.prevRenderY, char2.cy, out int sox, out int soy);
+				g.translateScreenPixels(sox, soy);
 				char2.paintShadow(g);
+				g.translateScreenPixels(-sox, -soy);
+			}
 		}
-		Char.myCharz().paintShadow(g);
+		Char meRender = Char.myCharz();
+		Mod.Graphics.RenderSmooth.GetEntityOffset(meRender.hasPrevRender, meRender.prevRenderX, meRender.cx, meRender.prevRenderY, meRender.cy, out int meOx, out int meOy);
+		g.translateScreenPixels(meOx, meOy);
+		meRender.paintShadow(g);
+		g.translateScreenPixels(-meOx, -meOy);
 		EffecMn.paintLayer2(g);
 		for (int i = 0; i < vMob.size(); i++)
 		{
-			((Mob)vMob.elementAt(i)).paint(g);
+			Mob mobR = (Mob)vMob.elementAt(i);
+			Mod.Graphics.RenderSmooth.GetEntityOffset(mobR.hasPrevRender, mobR.prevRenderX, mobR.x, mobR.prevRenderY, mobR.y, out int mox, out int moy);
+			g.translateScreenPixels(mox, moy);
+			mobR.paint(g);
+			g.translateScreenPixels(-mox, -moy);
 		}
 		for (int i = 0; i < Teleport.vTeleport.size(); i++)
 		{
@@ -4622,14 +4638,21 @@ public class GameScr : mScreen, IChatable
 			{
 			}
 			if (char3 != null && (!GameCanvas.panel.isShow || !GameCanvas.panel.isTypeShop()))
+			{
+				Mod.Graphics.RenderSmooth.GetEntityOffset(char3.hasPrevRender, char3.prevRenderX, char3.cx, char3.prevRenderY, char3.cy, out int cox, out int coy);
+				g.translateScreenPixels(cox, coy);
 				char3.paint(g);
+				g.translateScreenPixels(-cox, -coy);
+			}
 		}
-		Char.myCharz().paint(g);
-		if (Char.myCharz().skillPaint != null && Char.myCharz().skillInfoPaint() != null && Char.myCharz().indexSkill < Char.myCharz().skillInfoPaint().Length)
+		g.translateScreenPixels(meOx, meOy);
+		meRender.paint(g);
+		if (meRender.skillPaint != null && meRender.skillInfoPaint() != null && meRender.indexSkill < meRender.skillInfoPaint().Length)
 		{
-			Char.myCharz().paintCharWithSkill(g);
-			Char.myCharz().paintMount2(g);
+			meRender.paintCharWithSkill(g);
+			meRender.paintMount2(g);
 		}
+		g.translateScreenPixels(-meOx, -meOy);
 		for (int i = 0; i < vCharInMap.size(); i++)
 		{
 			Char char4 = null;
@@ -4643,8 +4666,11 @@ public class GameScr : mScreen, IChatable
 			}
 			if (char4 != null && (!GameCanvas.panel.isShow || !GameCanvas.panel.isTypeShop()) && char4.skillPaint != null && char4.skillInfoPaint() != null && char4.indexSkill < char4.skillInfoPaint().Length)
 			{
+				Mod.Graphics.RenderSmooth.GetEntityOffset(char4.hasPrevRender, char4.prevRenderX, char4.cx, char4.prevRenderY, char4.cy, out int cox4, out int coy4);
+				g.translateScreenPixels(cox4, coy4);
 				char4.paintCharWithSkill(g);
 				char4.paintMount2(g);
+				g.translateScreenPixels(-cox4, -coy4);
 			}
 		}
 		for (int i = 0; i < vItemMap.size(); i++)
@@ -5212,7 +5238,9 @@ public class GameScr : mScreen, IChatable
 
 	public static void resetTranslate(mGraphics g)
 	{
-		g.translate(-g.getTranslateX(), -g.getTranslateY());
+		g.translateX = 0;
+		g.translateY = 0;
+		g.isTranslate = false;
 		g.setClip(0, -200, GameCanvas.w, 200 + GameCanvas.h);
 	}
 

@@ -26,7 +26,7 @@ namespace Mod.Background
             stream.Close();
             texture.LoadImage(imageData);
             texture.anisoLevel = 0;
-            texture.filterMode = FilterMode.Point;
+            texture.filterMode = FilterMode.Bilinear;
             texture.mipMapBias = 0f;
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.Apply();

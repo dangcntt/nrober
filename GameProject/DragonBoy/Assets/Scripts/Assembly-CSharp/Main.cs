@@ -259,6 +259,7 @@ public class Main : MonoBehaviour
 			setsizeChange();
 			updateCount++;
 			//ipKeyboard.update();
+			Mod.Graphics.RenderSmooth.CapturePreTick();
 			GameMidlet.gameCanvas.update();
 			Image.update();
 			DataInputStream.update();

@@ -464,8 +464,11 @@ namespace Mod.ModMenu
 
         private static void DrawLabel(Rect r, string text, GUIStyle st)
         {
-            if (isRepaintFrame)
-                GUI.Label(r, text, st);
+            if (isRepaintFrame && !string.IsNullOrEmpty(text))
+            {
+                tmpMeasureContent.text = text;
+                GUI.Label(r, tmpMeasureContent, st);
+            }
         }
 
         private static void DrawTex(Rect r, Texture tex)
@@ -675,7 +678,7 @@ namespace Mod.ModMenu
                 return;
 
             Event ev = Event.current;
-            if (ev == null || ev.type == EventType.Used || ev.type == EventType.Ignore)
+            if (ev == null || ev.type == EventType.Used || ev.type == EventType.Ignore || ev.type == EventType.Layout)
                 return;
 
             isRepaintFrame = (ev.type == EventType.Repaint);
@@ -1642,6 +1645,19 @@ namespace Mod.ModMenu
                 totalH += headerH + headerGap + histCardH;
             }
 
+            bool showBgCard = (activeTab == 5);
+            List<string> bgPaths = null;
+            int bgFileShowCount = 0;
+            float bgCardH = 0f;
+            if (showBgCard)
+            {
+                bgPaths = Mod.Background.CustomBackground.GetOrderedPaths();
+                bgFileShowCount = Math.Min(6, bgPaths.Count);
+                bgCardH = 128f + (bgFileShowCount > 0 ? (bgFileShowCount * 22f + 8f) : 0f);
+                totalH += headerH + headerGap + bgCardH;
+                if (renderedCount > 0) totalH += sectionGap;
+            }
+
             float viewH = Mathf.Max(area.height, totalH + 4f);
             HandleScrollDrag(area, Mathf.Max(0f, viewH - area.height));
             float visTop = scrollPos.y - 4f;
@@ -1652,6 +1668,119 @@ namespace Mod.ModMenu
             float y = 0f;
             int sectionIdx = 0;
             Action pendingAction = null;
+
+            if (showBgCard)
+            {
+                Rect bHdr = new Rect(2f, y, contentW, headerH);
+                if (bHdr.yMax >= visTop && bHdr.y <= visBot)
+                    DrawLabel(bHdr, "HÌNH NỀN SAU LƯNG (ĐỔI BACKGROUND)", stSectionHeader);
+                y += headerH + headerGap;
+
+                Rect bCard = new Rect(0, y, contentW, bgCardH);
+                if (bCard.yMax >= visTop && bCard.y <= visBot)
+                {
+                    DrawBox(bCard, boxCardIdle);
+                    float bx = bCard.x + 10f;
+                    float by = bCard.y + 9f;
+                    bool bgOn = Mod.Background.CustomBackground.isEnabled;
+                    Rect enBtn = new Rect(bx, by, 92f, 26f);
+                    Rect pickBtn = new Rect(enBtn.xMax + 6f, by, 146f, 26f);
+                    Rect prevBtn = new Rect(pickBtn.xMax + 6f, by, 28f, 26f);
+                    Rect nextBtn = new Rect(prevBtn.xMax + 4f, by, 28f, 26f);
+                    Rect scaleBtn = new Rect(bCard.xMax - 118f, by, 108f, 26f);
+
+                    DrawBox(enBtn, bgOn ? boxCardOn : boxBtnSubtle);
+                    DrawBox(pickBtn, pickBtn.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
+                    DrawBox(prevBtn, prevBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                    DrawBox(nextBtn, nextBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                    DrawBox(scaleBtn, scaleBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+
+                    DrawLabel(enBtn, bgOn ? "✓ Đang bật" : "○ Đang tắt", stBtnLabel);
+                    DrawLabel(pickBtn, "+ Chọn ảnh/GIF/MP4", stBtnAccentLabel);
+                    DrawLabel(prevBtn, "◀", stBtnLabel);
+                    DrawLabel(nextBtn, "▶", stBtnLabel);
+                    DrawLabel(scaleBtn, "Tỉ lệ: " + Mod.Background.CustomBackground.GetScaleModeShortName(), stBtnLabel);
+
+                    if (ClickRect(enBtn))
+                    {
+                        bool next = !bgOn;
+                        if (next && !Mod.Background.CustomBackground.HasActiveBackground() && Mod.Background.CustomBackground.GetOrderedPaths().Count == 0)
+                            Mod.Background.CustomBackground.SelectPreset(1);
+                        else
+                            Mod.Background.CustomBackground.SetState(next);
+                        nextActiveBoolsUpdate = 0f;
+                        ShowStatus((next ? "✓ Bật" : "○ Tắt") + " hình nền riêng", false);
+                    }
+                    else if (ClickRect(pickBtn))
+                    {
+                        Mod.Background.CustomBackground.SelectBackgrounds();
+                        ShowStatus("Đang mở cửa sổ chọn ảnh/GIF/MP4...", false);
+                    }
+                    else if (ClickRect(prevBtn))
+                        Mod.Background.CustomBackground.PrevBackground();
+                    else if (ClickRect(nextBtn))
+                        Mod.Background.CustomBackground.NextBackground();
+                    else if (ClickRect(scaleBtn))
+                        Mod.Background.CustomBackground.CycleScaleMode();
+
+                    DrawLabel(new Rect(bx + 2f, by + 31f, bCard.width - 24f, 18f),
+                        "Hiện tại: " + Truncate(Mod.Background.CustomBackground.GetCurrentDisplayName(), 60),
+                        bgOn ? stCardTitleOn : stCardDesc);
+
+                    // 6 built-in themes (3x2 grid)
+                    float gridY = by + 53f;
+                    float gGap = 6f;
+                    float gW = (bCard.width - 20f - gGap * 2f) / 3f;
+                    int curPreset = Mod.Background.CustomBackground.ActivePresetId;
+                    for (int pi = 0; pi < Mod.Background.CustomBackground.PresetNames.Length; pi++)
+                    {
+                        int col = pi % 3;
+                        int row = pi / 3;
+                        Rect pBtn = new Rect(bx + col * (gW + gGap), gridY + row * 31f, gW, 26f);
+                        bool isActive = (pi == 0) ? (!bgOn || (curPreset == 0 && bgPaths.Count == 0)) : (bgOn && curPreset == pi);
+                        DrawBox(pBtn, isActive ? boxCardOn : (pBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle));
+                        DrawLabel(pBtn, (isActive ? "✓ " : "") + Mod.Background.CustomBackground.PresetNames[pi], stBtnLabel);
+                        if (ClickRect(pBtn))
+                        {
+                            Mod.Background.CustomBackground.SelectPreset(pi);
+                            nextActiveBoolsUpdate = 0f;
+                            ShowStatus("✓ Nền: " + Mod.Background.CustomBackground.PresetNames[pi], false);
+                        }
+                    }
+
+                    // User custom files list (if any)
+                    if (bgFileShowCount > 0)
+                    {
+                        float fy = gridY + 66f;
+                        for (int fi = 0; fi < bgFileShowCount; fi++)
+                        {
+                            string fPath = bgPaths[fi];
+                            string fName = Truncate(System.IO.Path.GetFileName(fPath), 46);
+                            bool isCur = bgOn && curPreset == 0 && Mod.Background.CustomBackground.CurrentCustomIndex == fi;
+                            Rect rowSel = new Rect(bx, fy, bCard.width - 54f, 19f);
+                            Rect rowDel = new Rect(rowSel.xMax + 4f, fy, 30f, 19f);
+                            DrawBox(rowSel, isCur ? boxCardOn : (rowSel.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle));
+                            DrawBox(rowDel, rowDel.Contains(mp) ? boxBtnCloseHover : boxBtnSubtle);
+                            DrawLabel(rowSel, (isCur ? "✓ " : "• ") + fName, stBtnLabel);
+                            DrawLabel(rowDel, "×", stBtnLabel);
+                            if (ClickRect(rowSel))
+                            {
+                                Mod.Background.CustomBackground.SelectCustomAt(fi);
+                                nextActiveBoolsUpdate = 0f;
+                            }
+                            else if (ClickRect(rowDel))
+                            {
+                                Mod.Background.CustomBackground.RemoveCustomAt(fi);
+                                nextActiveBoolsUpdate = 0f;
+                                break;
+                            }
+                            fy += 22f;
+                        }
+                    }
+                }
+                y += bgCardH;
+                sectionIdx++;
+            }
 
             for (int s = 0; s < cat.order.Length; s++)
             {
@@ -2415,10 +2544,11 @@ namespace Mod.ModMenu
             s.alignment = align;
             Color prev = s.normal.textColor;
             s.normal.textColor = new Color(0f, 0f, 0f, 0.90f);
-            GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), text, s);
-            GUI.Label(new Rect(r.x - 0.5f, r.y + 0.5f, r.width, r.height), text, s);
+            tmpMeasureContent.text = text;
+            GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), tmpMeasureContent, s);
+            GUI.Label(new Rect(r.x - 0.5f, r.y + 0.5f, r.width, r.height), tmpMeasureContent, s);
             s.normal.textColor = fg;
-            GUI.Label(r, text, s);
+            GUI.Label(r, tmpMeasureContent, s);
             s.normal.textColor = prev;
         }
 
