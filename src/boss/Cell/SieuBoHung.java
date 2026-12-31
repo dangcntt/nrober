@@ -241,8 +241,8 @@ public class SieuBoHung extends Boss {
             }
 
             if (isDie()) {
-                this.setDie(plAtt);
-                die(plAtt);
+                setBom(plAtt);
+                return 0;
             }
 
             return finalDmg;

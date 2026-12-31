@@ -1171,22 +1171,123 @@ public class Boss extends Player implements IBoss {
         }
     }
 
+    private static final java.util.concurrent.ScheduledExecutorService BOM_SCHED =
+            java.util.concurrent.Executors.newScheduledThreadPool(2, r -> {
+                Thread t = new Thread(r, "Boss-Bom-Sched");
+                t.setDaemon(true);
+                return t;
+            });
+
     @Override
     public void setBom(Player plAtt) {
-        boolean shouldDie = false;
-        synchronized (this) {
-            prepareBom = false;
-            bomGeneration++;
-            if (!this.isDie()) {
-                if (this.nPoint != null) {
-                    this.nPoint.hp = 0;
+        boolean started = false;
+        long expectedGen = 0L;
+        Zone expectedZone = null;
+        try {
+            synchronized (this) {
+                if (prepareBom || this.isDie()) {
+                    return;
                 }
-                shouldDie = true;
+                prepareBom = true;
+                started = true;
+                expectedGen = ++bomGeneration;
+                expectedZone = this.zone;
+                if (this.nPoint != null) {
+                    this.nPoint.hp = 1;
+                }
             }
-        }
-        if (shouldDie) {
-            setDie(plAtt);
-            die(plAtt);
+            final Player plAttFinal = plAtt;
+            final long genSnapshot = expectedGen;
+            final Zone zoneSnapshot = expectedZone;
+            //gồng tự sát
+            Service.gI().chat(Boss.this, "Rồi, rồi, mày xong rồi!");
+            Message msg = null;
+            try {
+                msg = new Message(-45);
+                msg.writer().writeByte(7);
+                msg.writer().writeInt((int) Boss.this.id);
+                msg.writer().writeShort(104);
+                msg.writer().writeShort(2000);
+                Service.gI().sendMessAllPlayerInMap(Boss.this, msg);
+            } catch (IOException e) {
+                e.printStackTrace();
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
+            }
+            BOM_SCHED.schedule(() -> {
+                Zone z = null;
+                long dame = 0L;
+                boolean shouldExplode = false;
+                try {
+                    synchronized (Boss.this) {
+                        if (!prepareBom || bomGeneration != genSnapshot || Boss.this.isDie()
+                                || Boss.this.zone == null || Boss.this.zone != zoneSnapshot) {
+                            return;
+                        }
+                        prepareBom = false;
+                        bomGeneration++;
+                        z = zoneSnapshot;
+                        if (Boss.this.nPoint != null) {
+                            dame = Boss.this.nPoint.hpMax;
+                            Boss.this.nPoint.hp = 0;
+                        }
+                        shouldExplode = true;
+                    }
+                    if (!shouldExplode) {
+                        return;
+                    }
+                    setDie(Boss.this);
+                    die(plAttFinal);
+                    if (z != null && z.map != null) {
+                        for (Mob mob : new java.util.ArrayList<>(z.mobs)) {
+                            if (mob != null && !mob.isDie()) {
+                                mob.injured(Boss.this, dame, true);
+                            }
+                        }
+                        if (!MapService.gI().isMapOffline(z.map.mapId)) {
+                            List<Player> playersMap = new java.util.ArrayList<>(z.getNotBosses());
+                            for (int i = playersMap.size() - 1; i >= 0; i--) {
+                                Player pl = playersMap.get(i);
+                                if (pl != null && !Boss.this.equals(pl)) {
+                                    pl.injured(Boss.this, dame, false, false);
+                                    PlayerService.gI().sendInfoHpMpMoney(pl);
+                                    Service.gI().Send_Info_NV(pl);
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    Logger.logException(Boss.class, e);
+                } finally {
+                    synchronized (Boss.this) {
+                        if (bomGeneration == genSnapshot) {
+                            prepareBom = false;
+                        }
+                    }
+                }
+            }, 2500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            boolean shouldDie = false;
+            if (started) {
+                synchronized (this) {
+                    if (bomGeneration == expectedGen) {
+                        prepareBom = false;
+                        bomGeneration++;
+                    }
+                    if (!this.isDie()) {
+                        if (this.nPoint != null) {
+                            this.nPoint.hp = 0;
+                        }
+                        shouldDie = true;
+                    }
+                }
+            }
+            if (shouldDie) {
+                setDie(this);
+                die(plAtt);
+            }
         }
     }
 

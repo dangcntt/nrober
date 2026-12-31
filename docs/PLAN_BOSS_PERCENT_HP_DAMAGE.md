@@ -24,7 +24,7 @@
 
 ### Bảng 4 tầng `% hpMax` mục tiêu (chia tự động theo `boss.nPoint.hpMax`)
 
-| Tầng Boss (`boss.nPoint.hpMax`) | Ví dụ Boss | Đòn thường (`% hpMax` người chơi) | Chiêu đặc biệt (`QCKK`, `Laze`, `Super Kame`, `LHC`, `Tự sát`) |
+| Tầng Boss (`boss.nPoint.hpMax`) | Ví dụ Boss | Đòn thường (`% hpMax` người chơi) | Chiêu đặc biệt (`QCKK`, `Laze`, `Super Kame`, `LHC`, `Dịch chuyển`) |
 |---|---|---:|---:|
 | **Tầng 1 — Đầu game** (`< 20M`) | Kuku, Mập Đầu Đinh, Rambo, Tiểu Đội Sát Thủ... | **`4% – 6%`** | `×1.5` (tối đa **`12%`**) |
 | **Tầng 2 — Trung cấp** (`20M – 150M`) | Fide, Android, Xên, Ma Bư, Pic/Poc... | **`7% – 10%`** | `×1.5` (tối đa **`18%`**) |

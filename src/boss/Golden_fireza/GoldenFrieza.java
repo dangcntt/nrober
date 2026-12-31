@@ -27,6 +27,11 @@ import java.util.concurrent.*;
 
 public class GoldenFrieza extends Boss {
 
+    private static final ScheduledExecutorService bombScheduler = Executors.newScheduledThreadPool(1, r -> {
+        Thread t = new Thread(r, "GoldenFrieza-Bomb");
+        t.setDaemon(true);
+        return t;
+    });
     private static final int AURA_SPAWN = 287;  // Siêu Xayda Thần Long (Golden)
     private static final int AURA_PHASE2 = 289; // Phượng Hoàng Lửa
 
@@ -154,11 +159,16 @@ public class GoldenFrieza extends Boss {
                 callDeathBeam = false;
                 timeChanges = Util.nextInt(5000, 10000);
                 lastStatusChange = System.currentTimeMillis();
-                status = Util.nextInt(1, 2);
+                status = Util.nextInt(3);
             }
 
             try {
                 switch (status) {
+                    case 0:
+                        setBom();
+                        timeChanges = 5000;
+                        break;
+
                     case 1:
                         Boss[] minions = (this.bossAppearTogether != null && this.currentLevel >= 0 && this.currentLevel < this.bossAppearTogether.length)
                                 ? this.bossAppearTogether[this.currentLevel] : null;
@@ -220,9 +230,40 @@ public class GoldenFrieza extends Boss {
     }
 
     public void setBom() {
-        if (this.playerSkill != null) {
-            this.playerSkill.prepareTuSat = false;
+        if (this.playerSkill.prepareTuSat) return;
+
+        this.playerSkill.prepareTuSat = true;
+        this.playerSkill.lastTimePrepareTuSat = System.currentTimeMillis();
+
+        try {
+            Message msg = new Message(-45);
+            msg.writer().writeByte(7);
+            msg.writer().writeInt((int) this.id);
+            msg.writer().writeShort(104);
+            msg.writer().writeShort(2000);
+            Service.gI().sendMessAllPlayerInMap(this, msg);
+            msg.cleanup();
+        } catch (Exception e) {
+            e.printStackTrace();
         }
+
+        bombScheduler.schedule(() -> {
+            this.playerSkill.prepareTuSat = false;
+            Zone z = this.zone;
+            if (this.isDie() || z == null || z.map == null) {
+                return;
+            }
+            if (!MapService.gI().isMapOffline(z.map.mapId)) {
+                List<Player> playersMap = new ArrayList<>(z.getNotBosses());
+                for (Player pl : playersMap) {
+                    if (pl != null && !pl.isDie() && !this.equals(pl)) {
+                        pl.injured(this, 2_100_000_000, true, false);
+                        PlayerService.gI().sendInfoHpMpMoney(pl);
+                        Service.gI().Send_Info_NV(pl);
+                    }
+                }
+            }
+        }, 2500, TimeUnit.MILLISECONDS);
     }
 
     @Override
