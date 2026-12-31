@@ -155,6 +155,13 @@ function get_server_stats(?PDO $pdo): array
     return $stats;
 }
 
+function rankings_exclude_admin_test_sql(string $alias = 'a'): string
+{
+    return "({$alias}.ban IS NULL OR {$alias}.ban = 0) "
+        . "AND ({$alias}.is_admin IS NULL OR {$alias}.is_admin = 0) "
+        . "AND ({$alias}.username IS NULL OR LOWER({$alias}.username) NOT IN ('admin','dangcntt1','dangcntt2','dangcntt3'))";
+}
+
 function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
 {
     if (!$pdo) {
@@ -163,7 +170,7 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
     $genderKey = ($gender !== null && in_array($gender, [0, 1, 2], true)) ? (string)$gender : 'all';
-    $cacheKey = 'top_power_' . $genderKey . '_' . $bucket;
+    $cacheKey = 'top_power_v2_' . $genderKey . '_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -194,7 +201,7 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
                'FROM player p ' .
                'LEFT JOIN account a ON a.id = p.account_id ' .
                'LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 ' .
-               'WHERE (a.ban IS NULL OR a.ban = 0)';
+               'WHERE ' . rankings_exclude_admin_test_sql('a');
         $params = [];
         if ($gender !== null && in_array($gender, [0, 1, 2], true)) {
             $sql .= ' AND p.gender = ?';
@@ -249,7 +256,7 @@ function get_top_super_rank(?PDO $pdo, int $limit = 50): array
     }
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
-    $cacheKey = 'top_super_rank_' . $bucket;
+    $cacheKey = 'top_super_rank_v2_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -257,7 +264,11 @@ function get_top_super_rank(?PDO $pdo, int $limit = 50): array
     try {
         $stmt = $pdo->prepare(
             'SELECT sr.rank, sr.player_id, sr.name, sr.win, sr.lose, sr.info ' .
-            'FROM super_rank sr WHERE sr.rank > 0 ORDER BY sr.rank ASC, sr.win DESC LIMIT ?'
+            'FROM super_rank sr ' .
+            'LEFT JOIN player p ON p.id = sr.player_id ' .
+            'LEFT JOIN account a ON a.id = p.account_id ' .
+            'WHERE sr.rank > 0 AND ' . rankings_exclude_admin_test_sql('a') . ' ' .
+            'ORDER BY sr.rank ASC, sr.win DESC LIMIT ?'
         );
         $stmt->bindValue(1, $bucket, PDO::PARAM_INT);
         $stmt->execute();
@@ -290,7 +301,7 @@ function get_top_nap(?PDO $pdo, int $limit = 50): array
     }
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
-    $cacheKey = 'top_nap_' . $bucket;
+    $cacheKey = 'top_nap_v2_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -299,7 +310,7 @@ function get_top_nap(?PDO $pdo, int $limit = 50): array
         $stmt = $pdo->prepare(
             'SELECT COALESCE(p.name, a.username) AS display_name, p.gender, a.tongnap, a.vnd, a.thoi_vang, a.vip ' .
             'FROM account a LEFT JOIN player p ON p.account_id = a.id ' .
-            'WHERE a.ban = 0 AND (a.tongnap > 0 OR a.vnd > 0 OR a.thoi_vang > 0) ' .
+            'WHERE ' . rankings_exclude_admin_test_sql('a') . ' AND (a.tongnap > 0 OR a.vnd > 0 OR a.thoi_vang > 0) ' .
             'ORDER BY a.tongnap DESC, a.vnd DESC, a.thoi_vang DESC LIMIT ?'
         );
         $stmt->bindValue(1, $bucket, PDO::PARAM_INT);
@@ -320,7 +331,7 @@ function get_top_maydam(?PDO $pdo, int $limit = 50): array
     }
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
-    $cacheKey = 'top_maydam_' . $bucket;
+    $cacheKey = 'top_maydam_v2_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -329,7 +340,7 @@ function get_top_maydam(?PDO $pdo, int $limit = 50): array
         $stmt = $pdo->prepare(
             'SELECT p.id, p.name, p.gender, p.point_maydam, p.total_damage_maydam ' .
             'FROM player p LEFT JOIN account a ON a.id = p.account_id ' .
-            'WHERE (a.ban IS NULL OR a.ban = 0) AND (p.point_maydam > 0 OR p.total_damage_maydam > 0) ' .
+            'WHERE ' . rankings_exclude_admin_test_sql('a') . ' AND (p.point_maydam > 0 OR p.total_damage_maydam > 0) ' .
             'ORDER BY p.point_maydam DESC, p.total_damage_maydam DESC LIMIT ?'
         );
         $stmt->bindValue(1, $bucket, PDO::PARAM_INT);
@@ -350,7 +361,7 @@ function get_top_whis(?PDO $pdo, int $limit = 50): array
     }
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
-    $cacheKey = 'top_whis_' . $bucket;
+    $cacheKey = 'top_whis_v2_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -359,7 +370,7 @@ function get_top_whis(?PDO $pdo, int $limit = 50): array
         $stmt = $pdo->prepare(
             'SELECT p.id, p.name, p.gender, p.thachdauwhis ' .
             'FROM player p LEFT JOIN account a ON a.id = p.account_id ' .
-            'WHERE (a.ban IS NULL OR a.ban = 0) AND p.thachdauwhis > 0 ' .
+            'WHERE ' . rankings_exclude_admin_test_sql('a') . ' AND p.thachdauwhis > 0 ' .
             'ORDER BY p.thachdauwhis DESC LIMIT ?'
         );
         $stmt->bindValue(1, $bucket, PDO::PARAM_INT);
@@ -380,7 +391,7 @@ function get_top_sukien(?PDO $pdo, int $limit = 50): array
     }
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
-    $cacheKey = 'top_sukien_' . $bucket;
+    $cacheKey = 'top_sukien_v2_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -389,7 +400,7 @@ function get_top_sukien(?PDO $pdo, int $limit = 50): array
         $stmt = $pdo->prepare(
             'SELECT p.id, p.name, p.gender, p.point_sukien, p.point_sukien1, p.point_sukien2 ' .
             'FROM player p LEFT JOIN account a ON a.id = p.account_id ' .
-            'WHERE (a.ban IS NULL OR a.ban = 0) AND (p.point_sukien > 0 OR p.point_sukien1 > 0 OR p.point_sukien2 > 0) ' .
+            'WHERE ' . rankings_exclude_admin_test_sql('a') . ' AND (p.point_sukien > 0 OR p.point_sukien1 > 0 OR p.point_sukien2 > 0) ' .
             'ORDER BY p.point_sukien DESC, p.point_sukien1 DESC, p.point_sukien2 DESC LIMIT ?'
         );
         $stmt->bindValue(1, $bucket, PDO::PARAM_INT);

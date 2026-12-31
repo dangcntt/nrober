@@ -989,7 +989,10 @@
     combineTotalPages: 1,
     combineRows: [],
     combinePlayerId: 0,
-    combinePlayerLabel: ''
+    combinePlayerLabel: '',
+    econPage: 1,
+    econTotalPages: 1,
+    econRows: []
   };
 
   function ensureMarketShell() {
@@ -1001,6 +1004,7 @@
       + '  <button type="button" class="sub-tab-btn is-active" data-mkt-tab="consign">Chợ Ký Gửi (shop_ky_gui)</button>'
       + '  <button type="button" class="sub-tab-btn" data-mkt-tab="trades">Nhật Ký Giao Dịch Chống Dupe</button>'
       + '  <button type="button" class="sub-tab-btn" data-mkt-tab="combines">Lịch Sử Đập Đồ</button>'
+      + '  <button type="button" class="sub-tab-btn" data-mkt-tab="economy">Log Ký Gửi &amp; Giftcode</button>'
       + '</div>'
       + '<div id="mktPanelConsign" style="display:flex;flex-direction:column;gap:14px;">'
       + '  <div id="mktConsignKpi" class="kpi-row-compact"></div>'
@@ -1125,6 +1129,51 @@
       + '      </div>'
       + '    </div>'
       + '  </div>'
+      + '</div>'
+      + '<div id="mktPanelEconomy" style="display:none;flex-direction:column;gap:14px;">'
+      + '  <div id="mktEconKpi" class="kpi-row-compact"></div>'
+      + '  <div class="card">'
+      + '    <div class="card-head">'
+      + '      <h2>Log Ký Gửi &amp; Giftcode (<code>history_economy</code>)</h2>'
+      + '      <div class="toolbar">'
+      + '        <input id="mktEconSearch" class="input" style="width:230px;max-width:100%;box-sizing:border-box;" placeholder="Tìm tên NV, ID, mã code, tên đồ...">'
+      + '        <select id="mktEconType" class="select" style="width:185px;">'
+      + '          <option value="all">Tất cả hành động</option>'
+      + '          <option value="CONSIGN_LIST">Đăng bán ký gửi</option>'
+      + '          <option value="CONSIGN_BUY">Mua ký gửi</option>'
+      + '          <option value="CONSIGN_CANCEL">Hủy ký gửi</option>'
+      + '          <option value="CONSIGN_CLAIM">Nhận tiền ký gửi</option>'
+      + '          <option value="GIFTCODE_REDEEM">Nhập Giftcode</option>'
+      + '        </select>'
+      + '        <button type="button" id="mktEconSearchBtn" class="btn">Lọc</button>'
+      + '        <button type="button" id="mktEconCleanupBtn" class="btn btn-danger">Dọn log cũ (&gt;30 ngày)</button>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div class="table-wrap">'
+      + '      <table class="table">'
+      + '        <thead>'
+      + '          <tr>'
+      + '            <th>ID</th>'
+      + '            <th>Thời gian</th>'
+      + '            <th>Hành động</th>'
+      + '            <th>Nhân vật</th>'
+      + '            <th>Mã / Tham chiếu</th>'
+      + '            <th>Vật phẩm</th>'
+      + '            <th class="col-num">Giá trị</th>'
+      + '            <th>Chi tiết</th>'
+      + '          </tr>'
+      + '        </thead>'
+      + '        <tbody id="mktEconBody"><tr><td colspan="8" class="empty-row">Đang tải log ký gửi &amp; giftcode...</td></tr></tbody>'
+      + '      </table>'
+      + '    </div>'
+      + '    <div id="mktEconPager" class="pager-bar">'
+      + '      <span id="mktEconPagerInfo">Trang 1 / 1</span>'
+      + '      <div class="toolbar">'
+      + '        <button type="button" id="mktEconPrev" class="btn btn-sm">← Trang trước</button>'
+      + '        <button type="button" id="mktEconNext" class="btn btn-sm">Trang sau →</button>'
+      + '      </div>'
+      + '    </div>'
+      + '  </div>'
       + '</div>';
 
     root.querySelectorAll('[data-mkt-tab]').forEach(function (btn) {
@@ -1246,6 +1295,54 @@
         this.disabled = false;
       }
     });
+
+    document.getElementById('mktEconSearchBtn').addEventListener('click', function () {
+      mktState.econPage = 1;
+      loadEconomyLogs();
+    });
+    document.getElementById('mktEconType').addEventListener('change', function () {
+      mktState.econPage = 1;
+      loadEconomyLogs();
+    });
+    document.getElementById('mktEconSearch').addEventListener('input', debounce(function () {
+      mktState.econPage = 1;
+      loadEconomyLogs();
+    }, 350));
+    document.getElementById('mktEconPrev').addEventListener('click', function () {
+      if (mktState.econPage > 1) {
+        mktState.econPage--;
+        loadEconomyLogs();
+      }
+    });
+    document.getElementById('mktEconNext').addEventListener('click', function () {
+      if (mktState.econPage < mktState.econTotalPages) {
+        mktState.econPage++;
+        loadEconomyLogs();
+      }
+    });
+    document.getElementById('mktEconCleanupBtn').addEventListener('click', async function () {
+      var daysStr = prompt('Xóa log ký gửi/giftcode cũ hơn bao nhiêu ngày? (Mặc định 30 ngày):', '30');
+      if (daysStr === null) return;
+      var days = Math.max(1, Number(daysStr || 30));
+      if (isNaN(days)) {
+        toast('Số ngày không hợp lệ.', 'err');
+        return;
+      }
+      if (!confirm('Xác nhận xóa tất cả log ký gửi/giftcode cũ hơn ' + days + ' ngày?')) return;
+      this.disabled = true;
+      try {
+        var res = await apiPost('economy_logs_cleanup', { days: days });
+        toast(res.message || (res.ok ? 'Đã dọn log cũ!' : 'Lỗi dọn log'), res.ok ? 'ok' : 'err');
+        if (res.ok) {
+          mktState.econPage = 1;
+          loadEconomyLogs();
+        }
+      } catch (err) {
+        toast(safeErr(err, 'Lỗi dọn log ký gửi/giftcode'), 'err');
+      } finally {
+        this.disabled = false;
+      }
+    });
     return root;
   }
 
@@ -1260,12 +1357,15 @@
     var p1 = document.getElementById('mktPanelConsign');
     var p2 = document.getElementById('mktPanelTrades');
     var p3 = document.getElementById('mktPanelCombines');
+    var p4 = document.getElementById('mktPanelEconomy');
     if (p1) p1.style.display = tab === 'consign' ? 'flex' : 'none';
     if (p2) p2.style.display = tab === 'trades' ? 'flex' : 'none';
     if (p3) p3.style.display = tab === 'combines' ? 'flex' : 'none';
+    if (p4) p4.style.display = tab === 'economy' ? 'flex' : 'none';
     if (tab === 'consign') loadConsignList();
     else if (tab === 'trades') loadTradeLogs();
-    else loadCombineLogs();
+    else if (tab === 'combines') loadCombineLogs();
+    else loadEconomyLogs();
   }
 
   async function loadConsignList() {
@@ -1590,6 +1690,81 @@
       });
     } catch (err) {
       toast(safeErr(err, 'Lỗi tải lịch sử đập đồ'), 'err');
+    }
+  }
+
+  function econActionBadge(type) {
+    switch (String(type || '').toUpperCase()) {
+      case 'CONSIGN_LIST': return '<span class="badge badge-info">Đăng bán</span>';
+      case 'CONSIGN_BUY': return '<span class="badge badge-ok">Mua KG</span>';
+      case 'CONSIGN_CANCEL': return '<span class="badge badge-warn">Hủy KG</span>';
+      case 'CONSIGN_CLAIM': return '<span class="badge badge-ok">Nhận tiền</span>';
+      case 'GIFTCODE_REDEEM': return '<span class="badge" style="background:rgba(168,85,247,.2);color:#e9d5ff;">Giftcode</span>';
+      default: return '<span class="badge">' + esc(type || '—') + '</span>';
+    }
+  }
+
+  async function loadEconomyLogs() {
+    var q = (document.getElementById('mktEconSearch').value || '').trim();
+    var actionType = (document.getElementById('mktEconType').value || 'all').trim();
+    var params = { page: mktState.econPage, per_page: 40, action_type: actionType };
+    if (q) params.q = q;
+    try {
+      var data = await apiGet('economy_logs_list', params);
+      if (!data.ok) {
+        toast(data.message || 'Không tải được log ký gửi / giftcode', 'err');
+        return;
+      }
+      var rows = Array.isArray(data.rows) ? data.rows : [];
+      var sum = data.summary || {};
+      mktState.econRows = rows;
+      mktState.econPage = Number(data.page || 1);
+      mktState.econTotalPages = Math.max(1, Number(data.total_pages || 1));
+
+      var kpi = document.getElementById('mktEconKpi');
+      if (kpi) {
+        kpi.innerHTML = ''
+          + '<div class="kpi-mini"><span>Tổng bản ghi</span><strong class="num">' + fmt(sum.total || 0) + '</strong></div>'
+          + '<div class="kpi-mini"><span>Đăng bán / Mua KG</span><strong class="num">' + fmt(sum.consign_list_count || 0) + ' / ' + fmt(sum.consign_buy_count || 0) + '</strong></div>'
+          + '<div class="kpi-mini"><span>Nhận tiền KG</span><strong class="num" style="color:var(--ok);">' + fmt(sum.consign_claim_count || 0) + '</strong></div>'
+          + '<div class="kpi-mini"><span>Lượt nhập Giftcode</span><strong class="num" style="color:#d8b4fe;">' + fmt(sum.giftcode_count || 0) + '</strong></div>';
+      }
+
+      var info = document.getElementById('mktEconPagerInfo');
+      if (info) {
+        info.innerHTML = 'Trang <strong>' + fmt(mktState.econPage) + '</strong> / <strong>' + fmt(mktState.econTotalPages)
+          + '</strong> · Tổng <strong>' + fmt(data.total || 0) + '</strong> bản ghi';
+      }
+      var prevBtn = document.getElementById('mktEconPrev');
+      var nextBtn = document.getElementById('mktEconNext');
+      if (prevBtn) prevBtn.disabled = mktState.econPage <= 1;
+      if (nextBtn) nextBtn.disabled = mktState.econPage >= mktState.econTotalPages;
+
+      var tb = document.getElementById('mktEconBody');
+      if (!rows.length) {
+        tb.innerHTML = '<tr><td colspan="8" class="empty-row">Chưa có log ký gửi / giftcode nào khớp bộ lọc.</td></tr>';
+        return;
+      }
+
+      tb.innerHTML = rows.map(function (r) {
+        var curLabel = r.currency === 'THOI_VANG' ? 'TV' : (r.currency === 'NGOC' ? 'Ngọc' : (r.currency === 'FREE' ? '—' : r.currency));
+        var valStr = Number(r.amount || 0) > 0 ? (fmt(r.amount) + ' ' + esc(curLabel)) : '—';
+        var itemStr = r.item_name
+          ? (esc(r.item_name) + (Number(r.item_id) >= 0 ? (' <span style="color:var(--ink-muted);">#' + esc(r.item_id) + '</span>') : '') + (Number(r.quantity) > 1 ? (' x' + fmt(r.quantity)) : ''))
+          : (Number(r.item_id) >= 0 ? ('Item #' + esc(r.item_id) + ' x' + fmt(r.quantity || 1)) : '—');
+        return '<tr>'
+          + '<td class="num">#' + esc(r.id) + '</td>'
+          + '<td class="num" style="font-size:12px;white-space:nowrap;">' + esc(r.created_at || '') + '</td>'
+          + '<td style="white-space:nowrap;">' + econActionBadge(r.action_type) + '</td>'
+          + '<td><strong>' + esc(r.player_name || '') + '</strong><div style="font-size:11.5px;color:var(--ink-muted);">#' + esc(r.player_id || 0) + '</div></td>'
+          + '<td class="num" style="font-size:12px;">' + esc(r.ref_code || '—') + '</td>'
+          + '<td style="font-size:12.5px;">' + itemStr + '</td>'
+          + '<td class="col-num num" style="white-space:nowrap;font-size:12px;">' + valStr + '</td>'
+          + '<td style="font-size:12px;max-width:260px;word-break:break-word;color:var(--ink-muted);">' + esc(r.detail || '—') + '</td>'
+          + '</tr>';
+      }).join('');
+    } catch (err) {
+      toast(safeErr(err, 'Lỗi tải log ký gửi / giftcode'), 'err');
     }
   }
 

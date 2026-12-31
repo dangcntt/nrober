@@ -1520,6 +1520,152 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
             return true;
         }
 
+        case 'economy_logs_list': {
+            try {
+                $pdo->exec(
+                    'CREATE TABLE IF NOT EXISTS history_economy ('
+                    . 'id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,'
+                    . 'action_type VARCHAR(32) NOT NULL,'
+                    . 'player_id BIGINT NOT NULL,'
+                    . 'player_name VARCHAR(64) NOT NULL,'
+                    . 'account_id INT NOT NULL DEFAULT 0,'
+                    . 'counterparty_id BIGINT NOT NULL DEFAULT 0,'
+                    . 'ref_code VARCHAR(64) NOT NULL DEFAULT \'\','
+                    . 'item_id INT NOT NULL DEFAULT -1,'
+                    . 'item_name VARCHAR(120) NOT NULL DEFAULT \'\','
+                    . 'quantity INT NOT NULL DEFAULT 1,'
+                    . 'currency VARCHAR(24) NOT NULL DEFAULT \'\','
+                    . 'amount BIGINT NOT NULL DEFAULT 0,'
+                    . 'detail TEXT,'
+                    . 'created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,'
+                    . 'KEY idx_he_player_time (player_id, created_at),'
+                    . 'KEY idx_he_action_time (action_type, created_at),'
+                    . 'KEY idx_he_ref (ref_code),'
+                    . 'KEY idx_he_created (created_at)'
+                    . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                );
+            } catch (Throwable $e) {
+                // ignore
+            }
+
+            $q = trim((string)($in['q'] ?? ''));
+            $playerId = (int)($in['player_id'] ?? 0);
+            $actionType = strtoupper(trim((string)($in['action_type'] ?? 'all')));
+            $page = max(1, (int)($in['page'] ?? 1));
+            $perPage = max(10, min(100, (int)($in['per_page'] ?? 40)));
+            $offset = ($page - 1) * $perPage;
+
+            $allowedTypes = ['CONSIGN_LIST', 'CONSIGN_BUY', 'CONSIGN_CANCEL', 'CONSIGN_CLAIM', 'GIFTCODE_REDEEM'];
+            $clauses = [];
+            $params = [];
+            if ($playerId > 0) {
+                $clauses[] = 'player_id = ?';
+                $params[] = $playerId;
+            }
+            if (in_array($actionType, $allowedTypes, true)) {
+                $clauses[] = 'action_type = ?';
+                $params[] = $actionType;
+            }
+            if ($q !== '') {
+                $like = '%' . $q . '%';
+                if (ctype_digit($q)) {
+                    $clauses[] = '(player_id = ? OR counterparty_id = ? OR item_id = ? OR player_name LIKE ? OR ref_code LIKE ? OR item_name LIKE ?)';
+                    $params[] = (int)$q;
+                    $params[] = (int)$q;
+                    $params[] = (int)$q;
+                    $params[] = $like;
+                    $params[] = $like;
+                    $params[] = $like;
+                } else {
+                    $clauses[] = '(player_name LIKE ? OR ref_code LIKE ? OR item_name LIKE ? OR detail LIKE ?)';
+                    $params[] = $like;
+                    $params[] = $like;
+                    $params[] = $like;
+                    $params[] = $like;
+                }
+            }
+            $where = $clauses ? ('WHERE ' . implode(' AND ', $clauses) . ' ') : '';
+
+            $sumStmt = $pdo->prepare(
+                'SELECT COUNT(*) AS total, '
+                . 'SUM(CASE WHEN action_type = \'CONSIGN_BUY\' THEN 1 ELSE 0 END) AS consign_buy_count, '
+                . 'SUM(CASE WHEN action_type = \'CONSIGN_LIST\' THEN 1 ELSE 0 END) AS consign_list_count, '
+                . 'SUM(CASE WHEN action_type = \'CONSIGN_CLAIM\' THEN 1 ELSE 0 END) AS consign_claim_count, '
+                . 'SUM(CASE WHEN action_type = \'GIFTCODE_REDEEM\' THEN 1 ELSE 0 END) AS giftcode_count '
+                . 'FROM history_economy ' . $where
+            );
+            $sumStmt->execute($params);
+            $sumRow = $sumStmt->fetch() ?: [];
+            $total = (int)($sumRow['total'] ?? 0);
+
+            $sql = 'SELECT id, action_type, player_id, player_name, account_id, counterparty_id, '
+                . 'ref_code, item_id, item_name, quantity, currency, amount, detail, created_at '
+                . 'FROM history_economy ' . $where
+                . 'ORDER BY id DESC LIMIT ' . $perPage . ' OFFSET ' . $offset;
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            $rows = [];
+            foreach ($stmt->fetchAll() as $r) {
+                $rows[] = [
+                    'id' => (int)$r['id'],
+                    'action_type' => (string)$r['action_type'],
+                    'player_id' => (int)$r['player_id'],
+                    'player_name' => (string)$r['player_name'],
+                    'account_id' => (int)$r['account_id'],
+                    'counterparty_id' => (int)$r['counterparty_id'],
+                    'ref_code' => (string)$r['ref_code'],
+                    'item_id' => (int)$r['item_id'],
+                    'item_name' => (string)$r['item_name'],
+                    'quantity' => (int)$r['quantity'],
+                    'currency' => (string)$r['currency'],
+                    'amount' => (int)$r['amount'],
+                    'detail' => (string)($r['detail'] ?? ''),
+                    'created_at' => (string)($r['created_at'] ?? ''),
+                ];
+            }
+
+            admin_json_response([
+                'ok' => true,
+                'rows' => $rows,
+                'total' => $total,
+                'page' => $page,
+                'per_page' => $perPage,
+                'total_pages' => max(1, (int)ceil($total / $perPage)),
+                'summary' => [
+                    'total' => $total,
+                    'consign_buy_count' => (int)($sumRow['consign_buy_count'] ?? 0),
+                    'consign_list_count' => (int)($sumRow['consign_list_count'] ?? 0),
+                    'consign_claim_count' => (int)($sumRow['consign_claim_count'] ?? 0),
+                    'giftcode_count' => (int)($sumRow['giftcode_count'] ?? 0),
+                ],
+            ]);
+            return true;
+        }
+
+        case 'economy_logs_cleanup': {
+            admin_ops_require_post($method);
+            $days = max(1, min(3650, (int)($in['days'] ?? 30)));
+            try {
+                $del = $pdo->prepare('DELETE FROM history_economy WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY)');
+                $del->execute([$days]);
+                $deleted = $del->rowCount();
+                $msg = "Đã dọn dẹp {$deleted} bản ghi log ký gửi/giftcode cũ hơn {$days} ngày.";
+                admin_audit_log($actor, 'market', $msg);
+                admin_json_response([
+                    'ok' => true,
+                    'deleted' => $deleted,
+                    'days' => $days,
+                    'message' => $msg,
+                ]);
+            } catch (Throwable $e) {
+                admin_json_response([
+                    'ok' => false,
+                    'message' => 'Lỗi dọn log ký gửi/giftcode: ' . $e->getMessage(),
+                ], 500);
+            }
+            return true;
+        }
+
         // =====================================================================
         // 5. MODULE 08 — OPERATIONS (`notify`, `napthe`, `super_rank`, `posts`, rates, maintenance)
         // =====================================================================
