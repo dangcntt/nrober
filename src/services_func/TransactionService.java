@@ -37,17 +37,28 @@ public class TransactionService implements Runnable {
     private static final byte LOCK_TRADE = 5;
     private static final byte ACCEPT = 7;
 
-    private static TransactionService i;
+    private static volatile TransactionService i;
 
     private TransactionService() {
     }
 
     public static TransactionService gI() {
-        if (i == null) {
-            i = new TransactionService();
-            Executors.newSingleThreadExecutor().submit(i);
+        TransactionService local = i;
+        if (local == null) {
+            synchronized (TransactionService.class) {
+                local = i;
+                if (local == null) {
+                    local = new TransactionService();
+                    i = local;
+                    Executors.newSingleThreadExecutor(r -> {
+                        Thread t = new Thread(r, "TransactionService-Update");
+                        t.setDaemon(true);
+                        return t;
+                    }).submit(local);
+                }
+            }
         }
-        return i;
+        return local;
     }
 
     public void controller(Player pl, Message msg) {

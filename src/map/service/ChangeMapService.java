@@ -166,8 +166,13 @@ public class ChangeMapService {
      * @param zoneId
      */
     public void changeZone(Player pl, int zoneId) {
-        if (pl.zone == null) {
-            NpcService.gI().createTutorial(pl, -1, "Không thể đến khu vực này");
+        if (pl == null || pl.zone == null || pl.zone.map == null) {
+            if (pl != null) {
+                NpcService.gI().createTutorial(pl, -1, "Không thể đến khu vực này");
+            }
+            return;
+        }
+        if (zoneId == pl.zone.zoneId) {
             return;
         }
         if (!pl.isAdmin() && !pl.isBoss) {
@@ -188,8 +193,11 @@ public class ChangeMapService {
                 return;
             }
         }
-        if (pl.isAdmin() || pl.isBoss || Util.canDoWithTime(pl.idMark.getLastTimeChangeZone(), 5000)) {
-            pl.idMark.setLastTimeChangeZone(System.currentTimeMillis());
+        boolean hasTdlt = pl.itemTime != null && pl.itemTime.isUseTDLT;
+        int cooldownSec = hasTdlt ? 10 : 20;
+        int cooldownMs = cooldownSec * 1000;
+        long lastChange = pl.idMark != null ? pl.idMark.getLastTimeChangeZone() : 0L;
+        if (pl.isAdmin() || pl.isBoss || Util.canDoWithTime(lastChange, cooldownMs)) {
             Map map = pl.zone.map;
             if (zoneId >= 0 && zoneId <= map.zones.size() - 1) {
                 Zone zoneJoin = map.zones.get(zoneId);
@@ -198,14 +206,18 @@ public class ChangeMapService {
                     return;
                 }
                 if (zoneJoin != null) {
+                    if (pl.idMark != null) {
+                        pl.idMark.setLastTimeChangeZone(System.currentTimeMillis());
+                    }
                     changeMap(pl, zoneJoin, -1, -1, pl.location.x, pl.location.y, NON_SPACE_SHIP);
                 }
             } else {
                 Service.gI().sendThongBao(pl, "Không thể thực hiện");
             }
         } else {
+            String note = hasTdlt ? " (Tự động luyện tập: 10s)" : "";
             NpcService.gI().createTutorial(pl, -1, "Chưa thể chuyển khu vực lúc này vui lòng chờ "
-                    + TimeUtil.getTimeLeft(pl.idMark.getLastTimeChangeZone(), 10) + " nữa");
+                    + TimeUtil.getTimeLeft(lastChange, cooldownSec) + " nữa" + note);
         }
     }
 

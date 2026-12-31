@@ -121,7 +121,7 @@ public final class Manager {
     public static volatile List<TOP> Topsukien2 = new ArrayList<>();
     public static volatile List<TOP> Topwhis;
     public static volatile List<TOP> Topmaydam;
-    private static final String TOP_FILTER_SQL = " FROM player p LEFT JOIN account a ON a.id = p.account_id WHERE (a.ban IS NULL OR a.ban = 0) AND (a.is_admin IS NULL OR a.is_admin = 0) AND (a.username IS NULL OR LOWER(a.username) NOT IN ('admin','dangcntt1','dangcntt2','dangcntt3')) ";
+    private static final String TOP_FILTER_SQL = " FROM player p LEFT JOIN account a ON a.id = p.account_id WHERE (a.ban IS NULL OR a.ban = 0) AND (a.is_admin IS NULL OR a.is_admin = 0) AND (a.admin IS NULL OR a.admin = 0) AND (a.username IS NULL OR LOWER(a.username) NOT IN ('admin','dangcntt1','dangcntt2','dangcntt3')) ";
     public static final String queryTopmaydam = "SELECT p.id AS id, p.point_maydam, p.total_damage_maydam" + TOP_FILTER_SQL + "ORDER BY p.point_maydam DESC LIMIT 100";
     public static final String queryTopsukien1 = "SELECT p.id AS id, p.point_sukien1" + TOP_FILTER_SQL + "ORDER BY p.point_sukien1 DESC LIMIT 100";
     public static final String queryTopsukien2 = "SELECT p.id AS id, p.point_sukien2" + TOP_FILTER_SQL + "ORDER BY p.point_sukien2 DESC LIMIT 100";

@@ -192,13 +192,7 @@ public class Input {
                         if (slot >= 0 && slot < maxBot) {
                             Bot bot = BotManager.gI().bot.get(slot);
                             if (bot instanceof BotAttackplayer) {
-                                // Nếu muốn chạy trong thread riêng (không bắt buộc)
-                                new Thread(() -> {
-                                    try {
-                                        //    ((BotAttackplayer) bot).targetPlayer
-                                    } catch (Exception e) {
-                                    }
-                                }).start();
+                                // Chưa triển khai gán mục tiêu cho BotAttackplayer
                             }
                         } else {
                             Service.gI().sendThongBao(player, "Vị trí bot không hợp lệ!");
