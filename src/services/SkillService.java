@@ -1,9 +1,15 @@
 package services;
 
 import consts.ConstPlayer;
+import boss.Boss_mini.AnTrom;
 import boss.Broly.Broly;
 import boss.Broly.SuperBroly;
+import boss.dai_hoi_vo_thuat.The23rdMartialArtCongress;
+import boss.event_noel.OngGiaNoel;
+import boss.event_tet.LanCon;
 import boss.sieu_hang.Rival;
+import boss.sieu_hang.SuperRank;
+import boss.vo_dai_hat_mit.DeathOrAliveArena;
 import boss.yardrat.Yardart;
 import consts.ConstAchievement;
 import intrinsic.Intrinsic;
@@ -1090,7 +1096,12 @@ public class SkillService {
             boolean isYardartMap = MapService.gI().isMapYardart(zone.map.mapId);
             for (Player pl : playersMap) {
                 if (pl != null && !player.equals(pl) && canAttackPlayer(player, pl) && Util.getDistance(player, pl) <= rangeBom) {
-                    long targetDame = pl.isBoss ? (isMonkey ? dame / 3L : dame / 2L) : dame;
+                    long targetDame;
+                    if (player.isBoss && !pl.isBoss && isBossPercentHpScalingEnabled(player)) {
+                        targetDame = calculateBossPercentHpDamage(player, pl, skillRef);
+                    } else {
+                        targetDame = pl.isBoss ? (isMonkey ? dame / 3L : dame / 2L) : dame;
+                    }
                     pl.injured(player, targetDame, isYardartMap, false);
                     PlayerService.gI().sendInfoHpMpMoney(pl);
                     Service.gI().Send_Info_NV(pl);
@@ -1239,6 +1250,64 @@ public class SkillService {
         }
     }
 
+    private boolean isBossPercentHpScalingEnabled(Player boss) {
+        if (boss == null || !boss.isBoss || boss.nPoint == null || boss.nPoint.dameg <= 10) {
+            return false;
+        }
+        return !(boss instanceof AnTrom
+                || boss instanceof OngGiaNoel
+                || boss instanceof LanCon
+                || boss instanceof SuperRank
+                || boss instanceof The23rdMartialArtCongress
+                || boss instanceof DeathOrAliveArena
+                || boss instanceof Yardart);
+    }
+
+    private long calculateBossPercentHpDamage(Player boss, Player target, Skill usedSkill) {
+        long targetHpMax = Math.max(1L, (long) target.nPoint.hpMax);
+        long bossHpMax = Math.max(1L, (long) boss.nPoint.hpMax);
+        int minPct;
+        int maxPct;
+        int specialCapPct;
+        if (bossHpMax < 20_000_000L) {
+            minPct = 4;
+            maxPct = 6;
+            specialCapPct = 12;
+        } else if (bossHpMax < 150_000_000L) {
+            minPct = 7;
+            maxPct = 10;
+            specialCapPct = 18;
+        } else if (bossHpMax < 1_000_000_000L) {
+            minPct = 10;
+            maxPct = 14;
+            specialCapPct = 25;
+        } else {
+            minPct = 15;
+            maxPct = 20;
+            specialCapPct = 35;
+        }
+        int pct = Util.nextInt(minPct, maxPct);
+        if (usedSkill != null && usedSkill.template != null) {
+            int sid = usedSkill.template.id;
+            if (sid == Skill.TU_SAT) {
+                pct = Math.min(specialCapPct + 10, pct * 2);
+            } else if (sid == Skill.QUA_CAU_KENH_KHI
+                    || sid == Skill.MAKANKOSAPPO
+                    || sid == Skill.SUPER_KAME
+                    || sid == Skill.LIEN_HOAN_CHUONG
+                    || sid == Skill.DICH_CHUYEN_TUC_THOI) {
+                pct = Math.min(specialCapPct, pct * 3 / 2);
+            }
+        }
+        long dame = Math.max(1L, targetHpMax * (long) pct / 100L);
+        int jitter = Util.nextInt(-5, 5);
+        dame = Math.max(1L, dame + (dame * jitter / 100L));
+        if (target.isPet) {
+            dame = Math.max(1L, dame * 70L / 100L);
+        }
+        return Math.min(2_147_483_647L, Math.max(1L, dame));
+    }
+
     private void playerAttackPlayer(Player plAtt, Player plInjure, boolean miss) {
         playerAttackPlayer(plAtt, plInjure, miss, null);
     }
@@ -1247,24 +1316,30 @@ public class SkillService {
         if (plAtt == null || plInjure == null || plAtt.nPoint == null || plInjure.nPoint == null) {
             return;
         }
-        if (plInjure.effectSkill != null && plInjure.effectSkill.anTroi) {
-            plAtt.nPoint.isCrit100 = true;
-        }
-        long dameAttack = plAtt.nPoint.getDameAttack(false, skillOverride);
-        if (plAtt.isPl() && plAtt.effectSkin != null && plAtt.effectSkin.isXDame) {
-            plAtt.effectSkin.isXDame = false;
-            if (plInjure.isBoss) {
-                dameAttack /= 3;
-            }
-        }
-        if (plInjure instanceof Yardart && dameAttack >= plInjure.nPoint.hp) {
-            dameAttack = Math.max(0L, plInjure.nPoint.hp - 1L);
-        }
-        int dameHit = plInjure.injured(plAtt, miss ? 0 : dameAttack, false, false);
         Skill usedSkill = (skillOverride != null) ? skillOverride : (plAtt.playerSkill != null ? plAtt.playerSkill.skillSelect : null);
         if (usedSkill == null) {
             return;
         }
+        long dameAttack;
+        if (plAtt.isBoss && !plInjure.isBoss && isBossPercentHpScalingEnabled(plAtt)) {
+            dameAttack = calculateBossPercentHpDamage(plAtt, plInjure, usedSkill);
+            plAtt.nPoint.isCrit = false;
+        } else {
+            if (plInjure.effectSkill != null && plInjure.effectSkill.anTroi) {
+                plAtt.nPoint.isCrit100 = true;
+            }
+            dameAttack = plAtt.nPoint.getDameAttack(false, skillOverride);
+            if (plAtt.isPl() && plAtt.effectSkin != null && plAtt.effectSkin.isXDame) {
+                plAtt.effectSkin.isXDame = false;
+                if (plInjure.isBoss) {
+                    dameAttack /= 3;
+                }
+            }
+            if (plInjure instanceof Yardart && dameAttack >= plInjure.nPoint.hp) {
+                dameAttack = Math.max(0L, plInjure.nPoint.hp - 1L);
+            }
+        }
+        int dameHit = plInjure.injured(plAtt, miss ? 0 : dameAttack, false, false);
         int damePST = plInjure.effectSkill != null && plInjure.effectSkill.isShielding && plInjure.idMark != null ? plInjure.idMark.getDamePST() : dameHit;
         phanSatThuong(plAtt, plInjure, miss ? 0 : damePST);
         hutHPMP(plAtt, dameHit, plInjure, null);

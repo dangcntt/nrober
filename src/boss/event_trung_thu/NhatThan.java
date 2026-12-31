@@ -201,11 +201,6 @@ public class NhatThan extends Boss {
                         int move = Util.nextInt(50);
                         move(pl.location.x + (Util.nextInt(0, 1) == 1 ? move : -move), this.location.y);
                     }
-                    if (pl.isPl()) {
-                        this.nPoint.dame = pl.nPoint.hpMax / 30;
-                    } else {
-                        this.nPoint.dame = 10000;
-                    }
                     SkillService.gI().useSkill(this, pl, null, -1, null);
                     checkPlayerDie(pl);
                 }

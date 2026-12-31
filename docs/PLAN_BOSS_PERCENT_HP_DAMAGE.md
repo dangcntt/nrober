@@ -1,7 +1,7 @@
 # Kế Hoạch: Chuẩn Hóa Toàn Bộ Boss Đánh Theo `% hpMax` Người Chơi
 
 > **Ngày ghi chú:** 30/12/2026 (`main @ c029447ad`)  
-> **Trạng thái:** Chờ chốt thông số `%` và triển khai ngày mai.
+> **Trạng thái:** ✅ **ĐÃ TRIỂN KHAI (31/12/2026)** tại `src/services/SkillService.java` + dọn 7 boss sự kiện (`BiMa`, `Doi`, `MaTroi`, `SonTinh`, `ThuyTinh`, `NguyetThan`, `NhatThan`).
 
 ---
 
