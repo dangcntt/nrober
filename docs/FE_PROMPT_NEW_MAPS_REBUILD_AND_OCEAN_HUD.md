@@ -201,3 +201,24 @@ Mở **Bảng Tổng Hiệu Ứng & Chỉ Số Cộng Dồn** (panel phụ nổi
   2. **Sửa điều kiện đồng bộ thông tin nhân vật tại `Mod/GameEvents.cs:484`:**
      - Hiện đang so cứng `account.Server.hostnameOrIPAddress == currentHost && account.Server.port == currentPort` nên với server mặc định (`!account.Server.IsCustomIP()`) điều kiện này **không khớp** → `account.Info.Name`, `Icon`, `Gender`, `MaxHP`, `EXP` không bao giờ được cập nhật/lưu lại.
      - Sửa lại: nếu `!account.Server.IsCustomIP()` thì so **`account.Server.index == ServerListScreen.ipSelect`** (hoặc lấy host/port qua `ServerListScreen.address[index]` & `ServerListScreen.port[index]`) để tự động lưu đúng tên nhân vật & avatar khi vào game.
+
+---
+
+## 9. `[P1]` H16 — Đồng bộ `AutoZone.cs` với giới hạn đổi khu `20s` / `10s` TDLT (BE `afbe6e9dd`)
+
+- **Bối cảnh BE (`src/map/service/ChangeMapService.java`):**
+  - Đổi khu thường phải chờ **20 giây**.
+  - Khi đang dùng **Tự động luyện tập (`itemTime.isUseTDLT`, `#521` / icon buff `4387`)** giảm còn **10 giây**.
+  - Bấm lại đúng khu đang đứng / khu đầy / sai `zoneId` sẽ không làm mất cooldown.
+- **Vấn đề hiện tại trên FE (`Mod/Auto/AutoZone.cs:11–12`):**
+  - `SCAN_INTERVAL_MS = 2200L` (Auto dò khu Boss)
+  - `AVOID_COOLDOWN_MS = 5000L` (Auto né người/PK)
+  - Hai ngưỡng này ngắn hơn cooldown mới của BE → nếu bật Auto dò khu hoặc Auto né người, FE sẽ gọi `requestChangeZone` liên tục và bị server bật popup `"Chưa thể chuyển khu vực lúc này vui lòng chờ..."` mỗi 2–5 giây.
+- **Hướng sửa đề nghị:**
+  1. Thêm hàm nhỏ `GetZoneCooldownMs()`: trả **`10_500L`** nếu đang bật Tự động luyện tập (`ItemTime.isExistItem(4387)` hoặc `GameScr.isAutoPlay`), ngược lại trả **`20_500L`**.
+  2. Dùng `GetZoneCooldownMs()` làm nhịp chờ cho `IsScanningBoss`, `AvoidPlayerMode` và `FindQuietestZone()` (bỏ 2 hằng cố định `2200L` / `5000L`).
+  3. Khi nhận thông báo `"Chưa thể chuyển khu vực lúc này"` từ server thì tự đẩy lùi `lastScanMs` / `lastAvoidMs` để không spam popup (có thể hiển thị đếm ngược gọn trên HUD thay vì gọi request thừa).
+- **Combo build gộp 1 lần cho FE (`H14 + H15 + H16`):**
+  - **H14:** Bỏ 4 ô hộp đen `g.fillRect` đè lên thanh HP / KI (`Mod/GameEvents.cs:1625–1654`), thay bằng viền/bóng chữ 1px sắc nét.
+  - **H15:** Hiện đúng `Username` trong Quản Lý Tài Khoản & sửa lỗi `"unknown"` (`InGameAccountManager.cs` + `GameEvents.cs:484`).
+  - **H16:** Đồng bộ nhịp chờ `AutoZone.cs` (`20.5s` thường / `10.5s` khi bật TDLT).

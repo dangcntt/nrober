@@ -831,3 +831,12 @@ FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ,
 - **Đầu việc FE:**
   1. `Mod/AccountManager/InGameAccountManager.cs` (`794`, `1258`, `827`): luôn hiện `account.Username` (dạng `"{account.Username} ({account.Info.Name})"` khi đã có tên nhân vật, không bao giờ hiện `"unknown"`), thêm dòng `"TK: " + account.Username` ở panel chi tiết.
   2. `Mod/GameEvents.cs:484`: sửa điều kiện khớp server cho `!account.Server.IsCustomIP()` (so `account.Server.index == ServerListScreen.ipSelect` hoặc lấy từ `ServerListScreen.address`/`port`) để tự lưu đúng `Info.Name`, avatar & chỉ số.
+
+---
+
+## H16. Đồng bộ Cooldown Đổi Khu `20s` / `10s` TDLT (`AutoZone.cs`) & Gói Chỉnh Đẹp UI (`H14–H16`)
+
+- **Chi tiết đầy đủ gửi FE (Mục 9):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
+- **Thay đổi BE (`main @ afbe6e9dd`):** `ChangeMapService.changeZone()` đã siết giới hạn đổi khu lên **`20s`** (khi đang dùng **Tự động luyện tập `#521`** / `isUseTDLT` giảm còn **`10s`**; Admin/Boss miễn giới hạn).
+- **Đầu việc FE (`Mod/Auto/AutoZone.cs:11–12`):** nâng `SCAN_INTERVAL_MS` (hiện `2200L`) và `AVOID_COOLDOWN_MS` (hiện `5000L`) lên **`20_500ms`** mặc định / **`10_500ms`** khi bật TDLT (icon buff `4387` / `GameScr.isAutoPlay`), đồng thời tự lùi nhịp khi nhận popup `"Chưa thể chuyển khu vực lúc này"` từ server để tránh spam.
+- **Gói làm đẹp UI gửi FE build gộp 1 lần:** **H14** (bỏ 4 ô hộp đen đè thanh HP/KI) + **H15** (hiện `Username` trong Quản Lý Tài Khoản, sửa `"unknown"`) + **H16** (đồng bộ nhịp `AutoZone.cs`).
