@@ -1296,10 +1296,6 @@ public final class Manager {
             e.printStackTrace();
         }
 
-        if (tops.isEmpty()) {
-            System.out.println("No data found for the query: " + query);
-        }
-
         return tops;
     }
 
