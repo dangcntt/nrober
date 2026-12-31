@@ -45,45 +45,6 @@ $activeCommunity = get_valid_community_links();
   </button>
 
   <script src="<?= $assetPrefix ?>view/static/js/nro-redesign.js" defer></script>
-  <script>
-    (function () {
-      var countEl = document.getElementById('liveOnlineCount');
-      var wrapEl = document.getElementById('liveOnlineWrap');
-      var dotEl = document.getElementById('liveServerDot');
-      if (!countEl) return;
-      var endpoint = <?= json_encode($assetPrefix . 'api-online.php', JSON_UNESCAPED_SLASHES) ?>;
-      var lastCount = null;
-      var busy = false;
-      function pollOnline() {
-        if (busy || document.hidden) return;
-        busy = true;
-        fetch(endpoint, { cache: 'no-store' })
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (d) {
-            if (!d || !d.ok) return;
-            var online = Boolean(d.server_online);
-            var n = Math.max(0, Number(d.online_players || 0));
-            countEl.textContent = online ? n.toLocaleString('vi-VN') : '0';
-            if (dotEl) dotEl.classList.toggle('offline', !online);
-            if (wrapEl) {
-              wrapEl.style.color = online ? '#4ade80' : '#f87171';
-              if (lastCount !== null && n > lastCount) {
-                wrapEl.style.opacity = '0.45';
-                setTimeout(function () { wrapEl.style.opacity = '1'; }, 220);
-              }
-            }
-            lastCount = n;
-          })
-          .catch(function () {})
-          .finally(function () { busy = false; });
-      }
-      pollOnline();
-      setInterval(pollOnline, 4000);
-      document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) pollOnline();
-      });
-    })();
-  </script>
   <?php if (!empty($extraBodyJs)) { echo $extraBodyJs; } ?>
 </body>
 

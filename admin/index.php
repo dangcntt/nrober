@@ -211,9 +211,6 @@ $adminId = (int)$currentUser['id'];
               </div>
               <div class="toolbar" style="gap:10px;">
                 <input id="ovOnlineSearch" class="input" style="width:240px;max-width:100%;" placeholder="Tìm tên NV, tài khoản, map, IP...">
-                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;color:var(--ink-muted);white-space:nowrap;">
-                  <input type="checkbox" id="ovAutoRefreshToggle" checked style="width:14px;height:14px;accent-color:var(--ok);"> Realtime 3s
-                </label>
               </div>
             </div>
             <div id="ovOnlineOfflineBanner" class="card-body" style="display:none;padding:12px 16px;border-bottom:1px solid var(--border);">

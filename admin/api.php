@@ -18,6 +18,9 @@ if (!$pdo) {
 }
 
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+if ($method === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 $action = trim((string)($_GET['action'] ?? $_POST['action'] ?? ''));
 $in = [];
 if ($method === 'POST') {

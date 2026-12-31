@@ -313,13 +313,6 @@
       clearInterval(state.ovRefreshTimer);
       state.ovRefreshTimer = null;
     }
-    var cb = document.getElementById('ovAutoRefreshToggle');
-    if (state.view !== 'overview' || (cb && !cb.checked)) return;
-    state.ovRefreshTimer = setInterval(function () {
-      if (state.view === 'overview' && !document.hidden && !state.ovRefreshing && (!cb || cb.checked)) {
-        loadOverview(true);
-      }
-    }, 3000);
   }
 
   function renderOverviewServerInfo(data) {
@@ -506,13 +499,6 @@
 
   var ovOnlineSearchEl = document.getElementById('ovOnlineSearch');
   if (ovOnlineSearchEl) ovOnlineSearchEl.addEventListener('input', debounce(renderOverviewOnline, 120));
-  var ovAutoRefreshEl = document.getElementById('ovAutoRefreshToggle');
-  if (ovAutoRefreshEl) ovAutoRefreshEl.addEventListener('change', scheduleOverviewAutoRefresh);
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && state.view === 'overview' && (!ovAutoRefreshEl || ovAutoRefreshEl.checked)) {
-      loadOverview(true);
-    }
-  });
 
   function formatBossStatusBadge(b) {
     if (b.is_on_map) {
