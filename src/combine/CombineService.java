@@ -15,6 +15,7 @@ import network.Message;
 import npc.Npc;
 import map.service.NpcManager;
 import combine.PhanRaTrangBiKichHoat.PhanRaTrangBi;
+import database.HistoryCombineDAO;
 import services.InventoryService;
 import services.Service;
 import utils.Util;
@@ -264,100 +265,105 @@ public class CombineService {
                 return;
             }
             player.combineNew.lastTimeCombine = System.currentTimeMillis();
-            switch (player.combineNew.typeCombine) {
-                case LAM_PHEP_NHAP_DA:
-                    LamPhepNhapDa.lamphepnhapda(player);
-                    break;
-                case EP_SAO_TRANG_BI:
-                    EpSaoTrangBi.epSaoTrangBi(player);
-                    break;
-                case PHA_LE_HOA_TRANG_BI:
-                    PhaLeHoaTrangBi.phaLeHoa(player);
-                    break;
-                case CHUYEN_HOA_TRANG_BI_VANG:
-                    ChuyenHoaTrangBi_Vang.thucHienChuyenHoa(player);
-                    break;
-                case CHUYEN_HOA_TRANG_BI_NGOC:
-                    ChuyenHoaTrangBi_Ngoc.thucHienChuyenHoa(player);
-                    break;
-                case PHAN_RA_TRANG_BI_KH:
-                    PhanRaTrangBi.ThucHienPhanRa(player);
-                    break;
-                case TAI_TAO_CAPSULE_KH:
-                    TaiTaoCapsuleKichHoat.thucHienTaiTao(player);
-                    break;
-                case NHAP_NGOC_RONG:
-                    NhapNgocRong.nhapNgocRong(player);
-                    break;
-                case NANG_CAP_VAT_PHAM:
-                    NangCapVatPham.nangCapVatPham(player);
-                    break;
-                case NANG_CAP_BONG_TAI:
-                    NangCapBongTai.nangCapBongTai(player);
-                    break;
-                case NANG_CHI_SO_BONG_TAI:
-                    NangChiSoBongTai.nangChiSoBongTai(player);
-                    break;
-                case NANG_CAP_BONG_TAI3:
-                    NangCapBongTai3.nangCapBongTai(player);
-                    break;
-                case NANG_CHI_SO_BONG_TAI3:
-                    NangChiSoBongTai3.nangChiSoBongTai(player);
-                    break;
-                case NANG_CAP_BONG_TAI4:
-                    NangCapBongTai4.nangCapBongTai(player);
-                    break;
-                case NANG_CHI_SO_BONG_TAI4:
-                    NangChiSoBongTai4.nangChiSoBongTai(player);
-                    break;
-                case NANG_CAP_BONG_TAI5:
-                    NangCapBongTai5.nangCapBongTai(player);
-                    break;
-                case NANG_CHI_SO_BONG_TAI5:
-                    NangChiSoBongTai5.nangChiSoBongTai(player);
-                    break;
-                case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
-                    CheTaoTrangBiDaiThienSu.cheTao(player);
-                    break;
-                case NANG_CAP_SAO_PHA_LE:
-                    NangCapSaoPhaLe.nangCapSaoPhaLe(player);
-                    break;
-                case DANH_BONG_SAO_PHA_LE:
-                    DanhBongSaoPhaLe.danhBongSaoPhaLe(player);
-                    break;
-                case CUONG_HOA_LO_SAO_PHA_LE:
-                    CuongHoaLoSaoPhaLe.cuongHoaLoSaoPhaLe(player);
-                    break;
-                case TAO_DA_HEMATITE:
-                    TaoDaHematite.taoDaHematite(player);
-                    break;
-                case GIAM_DINH_SACH:
-                    GiamDinhSach.giamDinhSach(player);
-                    break;
-                case TAY_SACH:
-                    TaySach.taySach(player);
-                    break;
-                case NANG_CAP_SACH_TUYET_KY:
-                    NangCapSachTuyetKy.nangCapSachTuyetKy(player);
-                    break;
-                case HOI_PHUC_SACH:
-                    HoiPhucSach.hoiPhucSach(player);
-                    break;
-                case PHAN_RA_SACH:
-                    PhanRaSach.phanRaSach(player);
-                    break;
-                case CHE_TAO_TRANG_BI_THIEN_SU:
-                    CheTaoTrangBiThienSu.CheTaoTS(player);
-                    break;
-                case DUI_DUC:
-                    CheTaoDuiDuc.CheTaoDuiDuc(player);
-                    break;
-                case DA_MAI:
-                    TaoDaMai.CheTaoDuiDuc(player);
-                    break;
-                case NANG_GIAP_CAP_6:
-                    NangGiapCap6.nangGiapCap6(player);
-                    break;
+            CombineAuditCtx auditCtx = beginAudit(player, 1);
+            try {
+                switch (player.combineNew.typeCombine) {
+                    case LAM_PHEP_NHAP_DA:
+                        LamPhepNhapDa.lamphepnhapda(player);
+                        break;
+                    case EP_SAO_TRANG_BI:
+                        EpSaoTrangBi.epSaoTrangBi(player);
+                        break;
+                    case PHA_LE_HOA_TRANG_BI:
+                        PhaLeHoaTrangBi.phaLeHoa(player);
+                        break;
+                    case CHUYEN_HOA_TRANG_BI_VANG:
+                        ChuyenHoaTrangBi_Vang.thucHienChuyenHoa(player);
+                        break;
+                    case CHUYEN_HOA_TRANG_BI_NGOC:
+                        ChuyenHoaTrangBi_Ngoc.thucHienChuyenHoa(player);
+                        break;
+                    case PHAN_RA_TRANG_BI_KH:
+                        PhanRaTrangBi.ThucHienPhanRa(player);
+                        break;
+                    case TAI_TAO_CAPSULE_KH:
+                        TaiTaoCapsuleKichHoat.thucHienTaiTao(player);
+                        break;
+                    case NHAP_NGOC_RONG:
+                        NhapNgocRong.nhapNgocRong(player);
+                        break;
+                    case NANG_CAP_VAT_PHAM:
+                        NangCapVatPham.nangCapVatPham(player);
+                        break;
+                    case NANG_CAP_BONG_TAI:
+                        NangCapBongTai.nangCapBongTai(player);
+                        break;
+                    case NANG_CHI_SO_BONG_TAI:
+                        NangChiSoBongTai.nangChiSoBongTai(player);
+                        break;
+                    case NANG_CAP_BONG_TAI3:
+                        NangCapBongTai3.nangCapBongTai(player);
+                        break;
+                    case NANG_CHI_SO_BONG_TAI3:
+                        NangChiSoBongTai3.nangChiSoBongTai(player);
+                        break;
+                    case NANG_CAP_BONG_TAI4:
+                        NangCapBongTai4.nangCapBongTai(player);
+                        break;
+                    case NANG_CHI_SO_BONG_TAI4:
+                        NangChiSoBongTai4.nangChiSoBongTai(player);
+                        break;
+                    case NANG_CAP_BONG_TAI5:
+                        NangCapBongTai5.nangCapBongTai(player);
+                        break;
+                    case NANG_CHI_SO_BONG_TAI5:
+                        NangChiSoBongTai5.nangChiSoBongTai(player);
+                        break;
+                    case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
+                        CheTaoTrangBiDaiThienSu.cheTao(player);
+                        break;
+                    case NANG_CAP_SAO_PHA_LE:
+                        NangCapSaoPhaLe.nangCapSaoPhaLe(player);
+                        break;
+                    case DANH_BONG_SAO_PHA_LE:
+                        DanhBongSaoPhaLe.danhBongSaoPhaLe(player);
+                        break;
+                    case CUONG_HOA_LO_SAO_PHA_LE:
+                        CuongHoaLoSaoPhaLe.cuongHoaLoSaoPhaLe(player);
+                        break;
+                    case TAO_DA_HEMATITE:
+                        TaoDaHematite.taoDaHematite(player);
+                        break;
+                    case GIAM_DINH_SACH:
+                        GiamDinhSach.giamDinhSach(player);
+                        break;
+                    case TAY_SACH:
+                        TaySach.taySach(player);
+                        break;
+                    case NANG_CAP_SACH_TUYET_KY:
+                        NangCapSachTuyetKy.nangCapSachTuyetKy(player);
+                        break;
+                    case HOI_PHUC_SACH:
+                        HoiPhucSach.hoiPhucSach(player);
+                        break;
+                    case PHAN_RA_SACH:
+                        PhanRaSach.phanRaSach(player);
+                        break;
+                    case CHE_TAO_TRANG_BI_THIEN_SU:
+                        CheTaoTrangBiThienSu.CheTaoTS(player);
+                        break;
+                    case DUI_DUC:
+                        CheTaoDuiDuc.CheTaoDuiDuc(player);
+                        break;
+                    case DA_MAI:
+                        TaoDaMai.CheTaoDuiDuc(player);
+                        break;
+                    case NANG_GIAP_CAP_6:
+                        NangGiapCap6.nangGiapCap6(player);
+                        break;
+                }
+            } finally {
+                finishAudit(player, auditCtx);
             }
             if (player.idMark != null) {
                 player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
@@ -383,10 +389,15 @@ public class CombineService {
                 return;
             }
             player.combineNew.lastTimeCombine = System.currentTimeMillis();
-            switch (player.combineNew.typeCombine) {
-                case PHA_LE_HOA_TRANG_BI:
-                    PhaLeHoaTrangBi.phaLeHoa(player, n);
-                    break;
+            CombineAuditCtx auditCtx = beginAudit(player, Math.max(1, n));
+            try {
+                switch (player.combineNew.typeCombine) {
+                    case PHA_LE_HOA_TRANG_BI:
+                        PhaLeHoaTrangBi.phaLeHoa(player, n);
+                        break;
+                }
+            } finally {
+                finishAudit(player, auditCtx);
             }
             if (player.idMark != null) {
                 player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
@@ -471,6 +482,7 @@ public class CombineService {
     }
     
     public void sendEffectOpenItem(Player player, short icon1, short icon2) {
+        markAuditOutcome(player, "SUCCESS");
         Message msg = null;
         try {
             msg = new Message(-81);
@@ -487,6 +499,11 @@ public class CombineService {
     }
     
     public void sendEffectCombineItem(Player player, byte type, short icon1, short icon2) {
+        if (type == 2 || type == 4 || type == 5 || type == 6 || type == 7) {
+            markAuditOutcome(player, "SUCCESS");
+        } else if (type == 3 || type == 8) {
+            markAuditOutcome(player, "FAIL");
+        }
         Message msg = null;
         try {
             msg = new Message(-81);
@@ -646,6 +663,7 @@ public class CombineService {
     }
     
     public void sendEffSuccessVip(Player player, int iconID) {
+        markAuditOutcome(player, "SUCCESS");
         Message msg = null;
         try {
             msg = new Message(-81);
@@ -661,6 +679,7 @@ public class CombineService {
     }
     
     public void sendEffectSuccessCombine(Player player) {
+        markAuditOutcome(player, "SUCCESS");
         Message msg = null;
         try {
             msg = new Message(-81);
@@ -681,6 +700,7 @@ public class CombineService {
      * @param player
      */
     public void sendEffFailVip(Player player) {
+        markAuditOutcome(player, "FAIL");
         Message msg = null;
         try {
             msg = new Message(-81);
@@ -695,6 +715,7 @@ public class CombineService {
     }
     
     public void sendEffectFailCombine(Player player) {
+        markAuditOutcome(player, "FAIL");
         Message msg = null;
         try {
             msg = new Message(-81);
@@ -752,6 +773,7 @@ public class CombineService {
      * @param icon
      */
     public void sendEffectCombineDB(Player player, short icon) {
+        markAuditOutcome(player, "SUCCESS");
         Message msg = null;
         try {
             msg = new Message(-81);
@@ -919,6 +941,283 @@ public class CombineService {
                         + "Sau đó chọn 'Làm phép'";
             default:
                 return "";
+        }
+    }
+
+    // ==================== AUDIT LỊCH SỬ ĐẬP ĐỒ ====================
+    private static final class CombineAuditCtx {
+        final long playerId;
+        final int combineType;
+        final String combineName;
+        final int attempts;
+        final int itemId;
+        final String itemName;
+        final List<Item> trackedItems;
+        final String beforeSummary;
+        final long goldBefore;
+        final int gemBefore;
+        final int rubyBefore;
+        final float ratioBefore;
+        String outcome;
+
+        CombineAuditCtx(long playerId, int combineType, String combineName, int attempts,
+                int itemId, String itemName, List<Item> trackedItems, String beforeSummary,
+                long goldBefore, int gemBefore, int rubyBefore, float ratioBefore) {
+            this.playerId = playerId;
+            this.combineType = combineType;
+            this.combineName = combineName;
+            this.attempts = attempts;
+            this.itemId = itemId;
+            this.itemName = itemName;
+            this.trackedItems = trackedItems;
+            this.beforeSummary = beforeSummary;
+            this.goldBefore = goldBefore;
+            this.gemBefore = gemBefore;
+            this.rubyBefore = rubyBefore;
+            this.ratioBefore = ratioBefore;
+        }
+    }
+
+    private static final ThreadLocal<CombineAuditCtx> AUDIT_CTX = new ThreadLocal<>();
+
+    private CombineAuditCtx beginAudit(Player player, int attempts) {
+        try {
+            if (player == null || !player.isPl() || player.combineNew == null || player.inventory == null) {
+                return null;
+            }
+            int type = player.combineNew.typeCombine;
+            List<Item> tracked = player.combineNew.itemsCombine != null
+                    ? new ArrayList<>(player.combineNew.itemsCombine)
+                    : Collections.emptyList();
+            Item primary = pickPrimaryItem(tracked);
+            int itemId = (primary != null && primary.template != null) ? primary.template.id : -1;
+            String itemName = (primary != null && primary.template != null && primary.template.name != null)
+                    ? primary.template.name : "";
+            String before = buildItemsSummary(player, tracked, false);
+            CombineAuditCtx ctx = new CombineAuditCtx(
+                    player.id,
+                    type,
+                    getCombineDisplayName(type),
+                    Math.max(1, attempts),
+                    itemId,
+                    itemName,
+                    tracked,
+                    before,
+                    player.inventory.gold,
+                    player.inventory.gem,
+                    player.inventory.ruby,
+                    player.combineNew.ratioCombine
+            );
+            AUDIT_CTX.set(ctx);
+            return ctx;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void markAuditOutcome(Player player, String outcome) {
+        if (player == null || outcome == null) {
+            return;
+        }
+        CombineAuditCtx ctx = AUDIT_CTX.get();
+        if (ctx != null && ctx.playerId == player.id) {
+            if (!"SUCCESS".equals(ctx.outcome)) {
+                ctx.outcome = outcome;
+            }
+        }
+    }
+
+    private void finishAudit(Player player, CombineAuditCtx ctx) {
+        try {
+            if (ctx == null || ctx.outcome == null || player == null || !player.isPl() || player.inventory == null) {
+                return;
+            }
+            long goldSpent = Math.max(0L, ctx.goldBefore - player.inventory.gold);
+            int gemSpent = Math.max(0, ctx.gemBefore - player.inventory.gem);
+            int rubySpent = Math.max(0, ctx.rubyBefore - player.inventory.ruby);
+            float ratio = (player.combineNew != null && player.combineNew.ratioCombine > 0f)
+                    ? player.combineNew.ratioCombine
+                    : ctx.ratioBefore;
+            int accountId = (player.session != null) ? player.session.userId : 0;
+            String after = buildItemsSummary(player, ctx.trackedItems, true);
+            HistoryCombineDAO.insertAsync(
+                    ctx.playerId,
+                    player.name != null ? player.name : ("#" + ctx.playerId),
+                    accountId,
+                    ctx.combineType,
+                    ctx.combineName,
+                    ctx.outcome,
+                    ctx.attempts,
+                    ctx.itemId,
+                    ctx.itemName,
+                    ctx.beforeSummary,
+                    after,
+                    goldSpent,
+                    gemSpent,
+                    rubySpent,
+                    ratio
+            );
+        } catch (Exception ignored) {
+        } finally {
+            AUDIT_CTX.remove();
+        }
+    }
+
+    private static Item pickPrimaryItem(List<Item> items) {
+        if (items == null || items.isEmpty()) {
+            return null;
+        }
+        Item firstValid = null;
+        for (Item it : items) {
+            if (it == null || !it.isNotNullItem() || it.template == null) {
+                continue;
+            }
+            if (firstValid == null) {
+                firstValid = it;
+            }
+            int t = it.template.type;
+            if (t <= 5 || t == 11 || t == 32) {
+                return it;
+            }
+        }
+        return firstValid;
+    }
+
+    private static String buildItemsSummary(Player player, List<Item> items, boolean checkBagPresence) {
+        if (items == null || items.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Item it : items) {
+            if (sb.length() > 0) {
+                sb.append('\n');
+            }
+            boolean inBag = true;
+            if (checkBagPresence) {
+                inBag = false;
+                if (it != null && it.quantity > 0 && player.inventory != null && player.inventory.itemsBag != null) {
+                    for (Item bagItem : player.inventory.itemsBag) {
+                        if (bagItem == it) {
+                            inBag = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            sb.append(formatItemSnapshot(it, inBag));
+        }
+        return sb.toString();
+    }
+
+    private static String formatItemSnapshot(Item it, boolean inBag) {
+        if (it == null || !it.isNotNullItem() || it.template == null) {
+            return "[Đã tiêu thụ / trống]";
+        }
+        StringBuilder sb = new StringBuilder();
+        String name = it.template.name != null ? it.template.name : ("Item #" + it.template.id);
+        sb.append(name).append(" (#").append(it.template.id).append(") x").append(it.quantity);
+        if (!inBag) {
+            sb.append(" [Không còn trong túi]");
+        }
+        if (it.itemOptions != null && !it.itemOptions.isEmpty()) {
+            List<String> highlights = new ArrayList<>();
+            List<String> others = new ArrayList<>();
+            for (ItemOption io : it.itemOptions) {
+                if (io == null || io.optionTemplate == null) {
+                    continue;
+                }
+                int oid = io.optionTemplate.id;
+                if (oid == 72) {
+                    highlights.add("+Cấp " + io.param);
+                } else if (oid == 107) {
+                    highlights.add(io.param + " sao pha lê");
+                } else if (oid == 102) {
+                    highlights.add(io.param + " sao đã ép");
+                } else if (others.size() < 8) {
+                    String optStr = io.getOptionString();
+                    if (optStr != null && !optStr.isEmpty()) {
+                        others.add(optStr);
+                    }
+                }
+            }
+            if (!highlights.isEmpty() || !others.isEmpty()) {
+                sb.append(" | ");
+                List<String> merged = new ArrayList<>(highlights);
+                merged.addAll(others);
+                sb.append(String.join(", ", merged));
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String getCombineDisplayName(int type) {
+        switch (type) {
+            case LAM_PHEP_NHAP_DA:
+                return "Làm phép nhập đá";
+            case EP_SAO_TRANG_BI:
+                return "Ép sao trang bị";
+            case PHA_LE_HOA_TRANG_BI:
+                return "Pha lê hóa trang bị";
+            case CHUYEN_HOA_TRANG_BI_VANG:
+                return "Chuyển hóa trang bị (Vàng)";
+            case CHUYEN_HOA_TRANG_BI_NGOC:
+                return "Chuyển hóa trang bị (Ngọc)";
+            case PHAN_RA_TRANG_BI_KH:
+                return "Phân rã trang bị kích hoạt";
+            case TAI_TAO_CAPSULE_KH:
+                return "Tái tạo Capsule kích hoạt";
+            case NANG_CAP_SAO_PHA_LE:
+                return "Nâng cấp sao pha lê";
+            case DANH_BONG_SAO_PHA_LE:
+                return "Đánh bóng sao pha lê";
+            case CUONG_HOA_LO_SAO_PHA_LE:
+                return "Cường hóa lỗ sao pha lê";
+            case TAO_DA_HEMATITE:
+                return "Tạo đá Hematite";
+            case GIAM_DINH_SACH:
+                return "Giám định sách";
+            case TAY_SACH:
+                return "Tẩy sách";
+            case NANG_CAP_SACH_TUYET_KY:
+                return "Nâng cấp sách tuyệt kỹ";
+            case HOI_PHUC_SACH:
+                return "Hồi phục sách";
+            case PHAN_RA_SACH:
+                return "Phân rã sách";
+            case DUI_DUC:
+                return "Chế tạo Dùi đục";
+            case DA_MAI:
+                return "Tạo Đá mài";
+            case NANG_CAP_VAT_PHAM:
+                return "Nâng cấp vật phẩm";
+            case NANG_CAP_BONG_TAI:
+                return "Nâng cấp Bông tai cấp 2";
+            case NANG_CHI_SO_BONG_TAI:
+                return "Mở/Nâng chỉ số Bông tai cấp 2";
+            case NANG_CAP_BONG_TAI3:
+                return "Nâng cấp Bông tai cấp 3";
+            case NANG_CHI_SO_BONG_TAI3:
+                return "Mở/Nâng chỉ số Bông tai cấp 3";
+            case NANG_CAP_BONG_TAI4:
+                return "Nâng cấp Bông tai cấp 4";
+            case NANG_CHI_SO_BONG_TAI4:
+                return "Mở/Nâng chỉ số Bông tai cấp 4";
+            case NANG_CAP_BONG_TAI5:
+                return "Nâng cấp Bông tai cấp 5";
+            case NANG_CHI_SO_BONG_TAI5:
+                return "Mở/Nâng chỉ số Bông tai cấp 5";
+            case NHAP_NGOC_RONG:
+                return "Nhập Ngọc Rồng";
+            case PHAN_RA_DO_THAN_LINH:
+                return "Phân rã đồ Thần Linh";
+            case CHE_TAO_TRANG_BI_THIEN_SU:
+                return "Chế tạo trang bị Thiên Sứ";
+            case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
+                return "Chế tạo trang bị Đại Thiên Sứ";
+            case NANG_GIAP_CAP_6:
+                return "Nâng Giáp tập luyện cấp 6";
+            default:
+                return "Đập đồ #" + type;
         }
     }
 }
