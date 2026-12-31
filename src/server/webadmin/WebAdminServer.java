@@ -221,6 +221,16 @@ public final class WebAdminServer {
         res.addProperty("bridge", "online");
         res.addProperty("server_name", serverName);
         res.addProperty("game_port", gamePort);
+        boolean srvOn = server.ServerManager.isRunning;
+        int onlineCount = 0;
+        try {
+            if (srvOn && server.Client.gI() != null && server.Client.gI().getPlayers() != null) {
+                onlineCount = server.Client.gI().getPlayers().size();
+            }
+        } catch (Exception ignored) {
+        }
+        res.addProperty("server_online", srvOn);
+        res.addProperty("online_players", onlineCount);
         sendJson(ex, 200, res.toString());
     }
 
