@@ -338,10 +338,47 @@ public class Boss extends Player implements IBoss {
         if (this.zone == null) {
             return null;
         }
-        if (this.playerTarger != null && (this.playerTarger.isDie() || !this.zone.equals(this.playerTarger.zone))) {
+        if (this.playerTarger != null && (this.playerTarger.isDie()
+                || !this.zone.equals(this.playerTarger.zone)
+                || this.playerTarger.isNewPet
+                || this.playerTarger.isNewPet1
+                || this.playerTarger instanceof npc.NonInteractiveNPC
+                || (this.playerTarger.effectSkin != null && this.playerTarger.effectSkin.isVoHinh)
+                || this.playerTarger.maBuHold != null
+                || this.playerTarger.isMabuHold
+                || (this.playerTarger.isPet && ((Pet) this.playerTarger).master != null && ((Pet) this.playerTarger).master.equals(this)))) {
             this.playerTarger = null;
         }
-        if (this.playerTarger == null || Util.canDoWithTime(this.lastTimeTargetPlayer, this.timeTargetPlayer)) {
+        if (this.playerTarger == null) {
+            Player nearestPl = null;
+            int minDistPl = Integer.MAX_VALUE;
+            Player nearestOther = null;
+            int minDistOther = Integer.MAX_VALUE;
+            for (Player pl : this.zone.getNotBosses()) {
+                if (pl == null || pl.isDie() || pl.isNewPet || pl.isNewPet1
+                        || pl instanceof npc.NonInteractiveNPC
+                        || (pl.effectSkin != null && pl.effectSkin.isVoHinh)
+                        || pl.maBuHold != null || pl.isMabuHold) {
+                    continue;
+                }
+                if (pl.isPet && ((Pet) pl).master != null && ((Pet) pl).master.equals(this)) {
+                    continue;
+                }
+                int dist = Util.getDistance(this, pl);
+                if (pl.isPl()) {
+                    if (dist < minDistPl) {
+                        minDistPl = dist;
+                        nearestPl = pl;
+                    }
+                } else if (dist < minDistOther) {
+                    minDistOther = dist;
+                    nearestOther = pl;
+                }
+            }
+            this.playerTarger = (nearestPl != null) ? nearestPl : (nearestOther != null ? nearestOther : this.zone.getRandomPlayerInMap());
+            this.lastTimeTargetPlayer = System.currentTimeMillis();
+            this.timeTargetPlayer = Util.nextInt(5000, 7000);
+        } else if (Util.canDoWithTime(this.lastTimeTargetPlayer, this.timeTargetPlayer)) {
             this.playerTarger = this.zone.getRandomPlayerInMap();
             this.lastTimeTargetPlayer = System.currentTimeMillis();
             this.timeTargetPlayer = Util.nextInt(5000, 7000);
@@ -668,9 +705,7 @@ public class Boss extends Player implements IBoss {
                     SkillService.gI().useSkill(this, pl, null, -1, null);
                     checkPlayerDie(pl);
                 } else {
-                    if (Util.isTrue(1, 2)) {
-                        this.moveToPlayer(pl);
-                    }
+                    this.moveToPlayer(pl);
                 }
             } catch (Exception ex) {
                 ex.printStackTrace();
@@ -984,7 +1019,8 @@ public class Boss extends Player implements IBoss {
     @Override
     public void moveTo(int x, int y) {
         byte dir = (byte) (this.location.x - x < 0 ? 1 : -1);
-        byte move = (byte) Util.nextInt(40, 60);
+        int distX = Math.abs(this.location.x - x);
+        byte move = (byte) (distX > 300 ? Util.nextInt(80, 120) : Util.nextInt(40, 60));
         PlayerService.gI().playerMove(this, this.location.x + (dir == 1 ? move : -move), y + (Util.isTrue(3, 10) ? -50 : 0));
     }
 
@@ -998,14 +1034,11 @@ public class Boss extends Player implements IBoss {
         } else if (prefix == -2) {
             if (this.zone != null) {
                 Player plMap = this.zone.getRandomPlayerInMap();
-                if (plMap != null && !plMap.isDie() && Util.getDistance(this, plMap) <= 600) {
+                if (plMap != null && !plMap.isDie()) {
                     Service.gI().chat(plMap, textChat);
-                } else {
-                    return false;
                 }
-            } else {
-                return false;
             }
+            return true;
         } else if (prefix == -3) {
             if (this.parentBoss != null && !this.parentBoss.isDie()) {
                 this.parentBoss.chat(textChat);
@@ -1138,123 +1171,22 @@ public class Boss extends Player implements IBoss {
         }
     }
 
-    private static final java.util.concurrent.ScheduledExecutorService BOM_SCHED =
-            java.util.concurrent.Executors.newScheduledThreadPool(2, r -> {
-                Thread t = new Thread(r, "Boss-Bom-Sched");
-                t.setDaemon(true);
-                return t;
-            });
-
     @Override
     public void setBom(Player plAtt) {
-        boolean started = false;
-        long expectedGen = 0L;
-        Zone expectedZone = null;
-        try {
-            synchronized (this) {
-                if (prepareBom || this.isDie()) {
-                    return;
-                }
-                prepareBom = true;
-                started = true;
-                expectedGen = ++bomGeneration;
-                expectedZone = this.zone;
+        boolean shouldDie = false;
+        synchronized (this) {
+            prepareBom = false;
+            bomGeneration++;
+            if (!this.isDie()) {
                 if (this.nPoint != null) {
-                    this.nPoint.hp = 1;
+                    this.nPoint.hp = 0;
                 }
+                shouldDie = true;
             }
-            final Player plAttFinal = plAtt;
-            final long genSnapshot = expectedGen;
-            final Zone zoneSnapshot = expectedZone;
-            //gồng tự sát
-            Service.gI().chat(Boss.this, "Rồi, rồi, mày xong rồi!");
-            Message msg = null;
-            try {
-                msg = new Message(-45);
-                msg.writer().writeByte(7);
-                msg.writer().writeInt((int) Boss.this.id);
-                msg.writer().writeShort(104);
-                msg.writer().writeShort(2000);
-                Service.gI().sendMessAllPlayerInMap(Boss.this, msg);
-            } catch (IOException e) {
-                e.printStackTrace();
-            } finally {
-                if (msg != null) {
-                    msg.cleanup();
-                }
-            }
-            BOM_SCHED.schedule(() -> {
-                Zone z = null;
-                long dame = 0L;
-                boolean shouldExplode = false;
-                try {
-                    synchronized (Boss.this) {
-                        if (!prepareBom || bomGeneration != genSnapshot || Boss.this.isDie()
-                                || Boss.this.zone == null || Boss.this.zone != zoneSnapshot) {
-                            return;
-                        }
-                        prepareBom = false;
-                        bomGeneration++;
-                        z = zoneSnapshot;
-                        if (Boss.this.nPoint != null) {
-                            dame = Boss.this.nPoint.hpMax;
-                            Boss.this.nPoint.hp = 0;
-                        }
-                        shouldExplode = true;
-                    }
-                    if (!shouldExplode) {
-                        return;
-                    }
-                    setDie(Boss.this);
-                    die(plAttFinal);
-                    if (z != null && z.map != null) {
-                        for (Mob mob : new java.util.ArrayList<>(z.mobs)) {
-                            if (mob != null && !mob.isDie()) {
-                                mob.injured(Boss.this, dame, true);
-                            }
-                        }
-                        if (!MapService.gI().isMapOffline(z.map.mapId)) {
-                            List<Player> playersMap = new java.util.ArrayList<>(z.getNotBosses());
-                            for (int i = playersMap.size() - 1; i >= 0; i--) {
-                                Player pl = playersMap.get(i);
-                                if (pl != null && !Boss.this.equals(pl)) {
-                                    pl.injured(Boss.this, dame, false, false);
-                                    PlayerService.gI().sendInfoHpMpMoney(pl);
-                                    Service.gI().Send_Info_NV(pl);
-                                }
-                            }
-                        }
-                    }
-                } catch (Exception e) {
-                    Logger.logException(Boss.class, e);
-                } finally {
-                    synchronized (Boss.this) {
-                        if (bomGeneration == genSnapshot) {
-                            prepareBom = false;
-                        }
-                    }
-                }
-            }, 2500, java.util.concurrent.TimeUnit.MILLISECONDS);
-        } catch (Exception e) {
-            boolean shouldDie = false;
-            if (started) {
-                synchronized (this) {
-                    if (bomGeneration == expectedGen) {
-                        prepareBom = false;
-                        bomGeneration++;
-                    }
-                    if (!this.isDie()) {
-                        if (this.nPoint != null) {
-                            this.nPoint.hp = 0;
-                        }
-                        shouldDie = true;
-                    }
-                }
-            }
-            if (shouldDie) {
-                setDie(this);
-                die(plAtt);
-            }
+        }
+        if (shouldDie) {
+            setDie(plAtt);
+            die(plAtt);
         }
     }
 

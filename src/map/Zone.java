@@ -467,17 +467,28 @@ public class Zone {
     }
 
     public Player getRandomPlayerInMap() {
-        List<Player> plNotVoHinh = new ArrayList();
+        List<Player> livePlayers = new ArrayList<>();
+        List<Player> liveOthers = new ArrayList<>();
 
-        //Lỗi
         for (Player pl : this.notBosses) {
-            if (pl != null && (pl.effectSkin == null || !pl.effectSkin.isVoHinh) && pl.maBuHold == null && !pl.isMabuHold) {
-                plNotVoHinh.add(pl);
+            if (pl == null || pl.isDie() || pl.isNewPet || pl.isNewPet1
+                    || pl instanceof NonInteractiveNPC
+                    || (pl.effectSkin != null && pl.effectSkin.isVoHinh)
+                    || pl.maBuHold != null || pl.isMabuHold) {
+                continue;
+            }
+            if (pl.isPl()) {
+                livePlayers.add(pl);
+            } else {
+                liveOthers.add(pl);
             }
         }
 
-        if (!plNotVoHinh.isEmpty()) {
-            return plNotVoHinh.get(Util.nextInt(0, plNotVoHinh.size() - 1));
+        if (!livePlayers.isEmpty()) {
+            return livePlayers.get(Util.nextInt(0, livePlayers.size() - 1));
+        }
+        if (!liveOthers.isEmpty()) {
+            return liveOthers.get(Util.nextInt(0, liveOthers.size() - 1));
         }
 
         return null;

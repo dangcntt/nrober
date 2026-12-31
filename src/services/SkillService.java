@@ -972,6 +972,11 @@ public class SkillService {
                 Service.gI().sendEffAllPlayer(player, 284, 1, -1, -1);
                 break;
             case Skill.TU_SAT:
+                if (player.isBoss) {
+                    player.playerSkill.prepareTuSat = false;
+                    PENDING_TU_SAT.remove(player);
+                    return;
+                }
                 if (!player.playerSkill.prepareTuSat) {
                     //gồng tự sát
                     PENDING_TU_SAT.remove(player);
@@ -1041,6 +1046,10 @@ public class SkillService {
 
     private void executeTuSatExplosion(Player player, Skill tuSatSkill, Long expectedToken) {
         if (player == null || player.playerSkill == null) {
+            return;
+        }
+        if (player.isBoss) {
+            player.playerSkill.prepareTuSat = false;
             return;
         }
         if (expectedToken != null) {
@@ -1289,9 +1298,7 @@ public class SkillService {
         int pct = Util.nextInt(minPct, maxPct);
         if (usedSkill != null && usedSkill.template != null) {
             int sid = usedSkill.template.id;
-            if (sid == Skill.TU_SAT) {
-                pct = Math.min(specialCapPct + 10, pct * 2);
-            } else if (sid == Skill.QUA_CAU_KENH_KHI
+            if (sid == Skill.QUA_CAU_KENH_KHI
                     || sid == Skill.MAKANKOSAPPO
                     || sid == Skill.SUPER_KAME
                     || sid == Skill.LIEN_HOAN_CHUONG
@@ -1446,6 +1453,10 @@ public class SkillService {
 
     public void sendPlayerStopChargeSkill(Player player) {
         if (player == null || player.playerSkill == null) {
+            return;
+        }
+        if (player.isBoss) {
+            player.playerSkill.prepareTuSat = false;
             return;
         }
         Message msg = null;
