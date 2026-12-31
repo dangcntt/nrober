@@ -21,16 +21,24 @@ $recentBossDrops = [];
 if ($pdo) {
     if ($tab === 'boss_endgame') {
         try {
+            $excl = rankings_exclude_admin_test_sql('a');
             $rows = $pdo->query(
-                "SELECT player_id, MAX(player_name) AS name, COUNT(*) AS kills, " .
-                "SUM(rare_drop <> '') AS rare_count, MAX(killed_at) AS last_kill " .
-                "FROM boss_endgame_logs GROUP BY player_id " .
+                "SELECT bel.player_id, MAX(bel.player_name) AS name, COUNT(*) AS kills, " .
+                "SUM(bel.rare_drop <> '') AS rare_count, MAX(bel.killed_at) AS last_kill " .
+                "FROM boss_endgame_logs bel " .
+                "LEFT JOIN player p ON p.id = bel.player_id " .
+                "LEFT JOIN account a ON a.id = p.account_id " .
+                "WHERE {$excl} " .
+                "GROUP BY bel.player_id " .
                 "ORDER BY kills DESC, rare_count DESC, last_kill DESC LIMIT 50"
             )->fetchAll(PDO::FETCH_ASSOC) ?: [];
             $recentBossDrops = $pdo->query(
-                "SELECT player_name, boss_name, map_id, rare_drop, killed_at " .
-                "FROM boss_endgame_logs WHERE rare_drop <> '' " .
-                "ORDER BY id DESC LIMIT 20"
+                "SELECT bel.player_name, bel.boss_name, bel.map_id, bel.rare_drop, bel.killed_at " .
+                "FROM boss_endgame_logs bel " .
+                "LEFT JOIN player p ON p.id = bel.player_id " .
+                "LEFT JOIN account a ON a.id = p.account_id " .
+                "WHERE bel.rare_drop <> '' AND {$excl} " .
+                "ORDER BY bel.id DESC LIMIT 20"
             )->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable $e) {
             $rows = [];
