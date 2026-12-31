@@ -141,6 +141,7 @@ public class ServerManager {
             AutoMaintenance.AutoMaintenance = true;
             AutoMaintenance.gI().setName("Update Bảo Trì Tự Động");
             AutoMaintenance.gI().start();
+            ActivityBroadcastScheduler.gI().start();
             new Thread(ShenronEventManager.gI(), "Update Shenron").start();
 
             BossManager.gI().loadBoss();

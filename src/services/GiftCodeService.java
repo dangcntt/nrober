@@ -1,5 +1,6 @@
 package services;
 
+import database.HistoryEconomyDAO;
 import managers.GiftCodeManager;
 import player_system.GiftCode;
 import item.Item;
@@ -125,6 +126,24 @@ public class GiftCodeService {
         }
         if (giftcode != null && !expired && !grantAborted) {
             GiftCodeManager.gI().updateGiftCode(giftcode);
+            int accId = player.session != null ? player.session.userId : 0;
+            String cleanReward = textGift != null
+                    ? textGift.replaceAll("\\|\\d+\\|", "").replace("\b", "; ").trim()
+                    : "";
+            HistoryEconomyDAO.insertAsync(
+                    "GIFTCODE_REDEEM",
+                    player.id,
+                    player.name,
+                    accId,
+                    0L,
+                    code,
+                    -1,
+                    "Giftcode " + code,
+                    1,
+                    "FREE",
+                    0L,
+                    cleanReward
+            );
         }
         if (giftcode == null) {
             if (GiftCodeManager.gI().containsCode(code)) {

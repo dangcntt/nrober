@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import consts.ConstNpc;
+import database.HistoryEconomyDAO;
 import item.Item;
 import item.Item.ItemOption;
 import map.service.NpcService;
@@ -431,6 +432,23 @@ public class ConsignShopService {
                                     needSave = true;
                                     needRefresh = true;
                                     notify = "Bạn đã nhận được " + item.template.name;
+                                    int accId = pl.session != null ? pl.session.userId : 0;
+                                    String cur = it.goldSell > 0 ? "THOI_VANG" : "NGOC";
+                                    long amt = it.goldSell > 0 ? it.goldSell : it.gemSell;
+                                    HistoryEconomyDAO.insertAsync(
+                                            "CONSIGN_BUY",
+                                            pl.id,
+                                            pl.name,
+                                            accId,
+                                            it.player_sell,
+                                            "#" + it.id,
+                                            it.itemId,
+                                            item.template.name,
+                                            it.quantity,
+                                            cur,
+                                            amt,
+                                            "Mua ký gửi từ người bán #" + it.player_sell
+                                    );
                                 } else {
                                     // Refund exact deducted thỏi vàng / gem if bag insert unexpectedly fails
                                     if (it.goldSell > 0) {
@@ -674,6 +692,23 @@ public class ConsignShopService {
                                     needSave = true;
                                     needRefresh = true;
                                     notify = "Hủy bán vật phẩm thành công";
+                                    int accId = pl.session != null ? pl.session.userId : 0;
+                                    String cur = it.goldSell > 0 ? "THOI_VANG" : (it.gemSell > 0 ? "NGOC" : "FREE");
+                                    long amt = it.goldSell > 0 ? it.goldSell : Math.max(0, it.gemSell);
+                                    HistoryEconomyDAO.insertAsync(
+                                            "CONSIGN_CANCEL",
+                                            pl.id,
+                                            pl.name,
+                                            accId,
+                                            0L,
+                                            "#" + it.id,
+                                            it.itemId,
+                                            item.template.name,
+                                            it.quantity,
+                                            cur,
+                                            amt,
+                                            "Hủy đăng bán và nhận lại vật phẩm"
+                                    );
                                 }
                             }
                         }
@@ -708,6 +743,21 @@ public class ConsignShopService {
                                         needSave = true;
                                         needRefresh = true;
                                         notify = "Bạn đã bán vật phẩm thành công";
+                                        int accId = pl.session != null ? pl.session.userId : 0;
+                                        HistoryEconomyDAO.insertAsync(
+                                                "CONSIGN_CLAIM",
+                                                pl.id,
+                                                pl.name,
+                                                accId,
+                                                0L,
+                                                "#" + it.id,
+                                                it.itemId,
+                                                "",
+                                                it.quantity,
+                                                "THOI_VANG",
+                                                netTv,
+                                                "Nhận tiền bán ký gửi (giá gốc " + it.goldSell + " TV, sau phí 10%)"
+                                        );
                                     }
                                 } else if (it.gemSell > 0) {
                                     long netGem = Math.max(1L, (long) it.gemSell - ((long) it.gemSell * 10L / 100L));
@@ -716,6 +766,21 @@ public class ConsignShopService {
                                     needSave = true;
                                     needRefresh = true;
                                     notify = "Bạn đã bán vật phẩm thành công";
+                                    int accId = pl.session != null ? pl.session.userId : 0;
+                                    HistoryEconomyDAO.insertAsync(
+                                            "CONSIGN_CLAIM",
+                                            pl.id,
+                                            pl.name,
+                                            accId,
+                                            0L,
+                                            "#" + it.id,
+                                            it.itemId,
+                                            "",
+                                            it.quantity,
+                                            "NGOC",
+                                            netGem,
+                                            "Nhận tiền bán ký gửi (giá gốc " + it.gemSell + " Ngọc, sau phí 10%)"
+                                    );
                                 } else {
                                     needSendMoney = true;
                                     needSave = true;
@@ -885,6 +950,21 @@ public class ConsignShopService {
                                             needRefresh = true;
                                             needSave = true;
                                             notify = "Đăng bán thành công";
+                                            int accId = pl.session != null ? pl.session.userId : 0;
+                                            HistoryEconomyDAO.insertAsync(
+                                                    "CONSIGN_LIST",
+                                                    pl.id,
+                                                    pl.name,
+                                                    accId,
+                                                    0L,
+                                                    "#" + newId,
+                                                    it.template.id,
+                                                    it.template.name,
+                                                    quantity,
+                                                    moneyType == 0 ? "THOI_VANG" : "NGOC",
+                                                    money,
+                                                    "Đăng bán ký gửi (phí 1 Thỏi vàng)"
+                                            );
                                         }
                                     }
                                 }
