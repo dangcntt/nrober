@@ -1,6 +1,10 @@
 package player;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import utils.Functions;
 import npc.NonInteractiveNPC;
 import radar.Card;
@@ -621,6 +625,16 @@ public class Player implements Runnable {
         return isPlayer && !isBot && !isPet && !isBoss && !isNewPet && !isNewPet1 && !(this instanceof NonInteractiveNPC);
     }
 
+    private static final ScheduledExecutorService PLAYER_UPDATER =
+            Executors.newScheduledThreadPool(
+                    Math.max(4, Runtime.getRuntime().availableProcessors()),
+                    r -> {
+                        Thread t = new Thread(r, "player-updater");
+                        t.setDaemon(true);
+                        return t;
+                    });
+    private volatile ScheduledFuture<?> updateTask;
+
     @Override
     public void run() {
         Functions.sleep(500);
@@ -632,9 +646,27 @@ public class Player implements Runnable {
     }
 
     public void start() {
-        Thread t = new Thread(this, "Update player " + this.name);
-        t.setDaemon(true);
-        t.start();
+        ScheduledFuture<?> prev = this.updateTask;
+        if (prev != null) {
+            prev.cancel(false);
+        }
+        this.updateTask = PLAYER_UPDATER.scheduleWithFixedDelay(this::tickUpdate, 500L, 1000L, TimeUnit.MILLISECONDS);
+    }
+
+    private void tickUpdate() {
+        if (Maintenance.isRunning || session == null || !session.isConnected() || this.name == null || this.beforeDispose) {
+            ScheduledFuture<?> task = this.updateTask;
+            this.updateTask = null;
+            if (task != null) {
+                task.cancel(false);
+            }
+            return;
+        }
+        try {
+            update();
+        } catch (Exception e) {
+            Logger.logException(Player.class, e);
+        }
     }
 
     public void update() {
@@ -1937,6 +1969,11 @@ public class Player implements Runnable {
     }
 
     public void dispose() {
+        ScheduledFuture<?> task = this.updateTask;
+        this.updateTask = null;
+        if (task != null) {
+            task.cancel(false);
+        }
         if (itemsTradeWVP != null) {
             if (!itemsTradeWVP.isEmpty()) {
                 for (Item item : itemsTradeWVP) {

@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import services.shenron.SummonDragonNamek;
 
@@ -32,7 +33,12 @@ import services.shenron.SummonDragonNamek;
 
 public class Client implements Runnable {
 
-    private static Client instance;
+    private static volatile Client instance;
+    private static final ExecutorService LOGIN_HOOK_EXEC = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "client-login-hooks");
+        t.setDaemon(true);
+        return t;
+    });
 
     private final Map<Long, Player> players_id = new ConcurrentHashMap<>();
     private final Map<Integer, Player> players_userId = new ConcurrentHashMap<>();
@@ -41,14 +47,24 @@ public class Client implements Runnable {
     private final List<Player> players = new CopyOnWriteArrayList<>();
 
     private Client() {
-        Executors.newSingleThreadExecutor(r -> new Thread(r, "Update Client")).submit(this);
+        Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "Update Client");
+            t.setDaemon(true);
+            return t;
+        }).submit(this);
     }
 
     public static Client gI() {
-        if (instance == null) {
-            instance = new Client();
+        Client local = instance;
+        if (local == null) {
+            synchronized (Client.class) {
+                local = instance;
+                if (local == null) {
+                    instance = local = new Client();
+                }
+            }
         }
-        return instance;
+        return local;
     }
 
     public void put(Player player) {
@@ -64,20 +80,24 @@ public class Client implements Runnable {
             players_userId.putIfAbsent(session.userId, player);
         }
         ((CopyOnWriteArrayList<Player>) this.players).addIfAbsent(player);
-        try {
-            if (!player.isBot && !player.isPet && !player.isBoss) {
-                services.ComebackBoostService.gI().onPlayerLogin(player);
-                services.CodexService.gI().loadPlayerCache(player);
-                services.NewbieMentorService.gI().ensureProgress(player);
-                if (session != null) {
-                    int pending = database.RewardInboxDAO.countPending(session.userId, player.id);
-                    if (pending > 0) {
+        if (!player.isBot && !player.isPet && !player.isBoss) {
+            final MySession hookSession = session;
+            LOGIN_HOOK_EXEC.submit(() -> {
+                try {
+                    if (hookSession == null || !hookSession.isConnected()) {
+                        return;
+                    }
+                    services.ComebackBoostService.gI().onPlayerLogin(player);
+                    services.CodexService.gI().loadPlayerCache(player);
+                    services.NewbieMentorService.gI().ensureProgress(player);
+                    int pending = database.RewardInboxDAO.countPending(hookSession.userId, player.id);
+                    if (pending > 0 && hookSession.isConnected()) {
                         services.Service.gI().sendThongBao(player,
                                 "Bạn có " + pending + " phần quà đang chờ trong Hộp Thư (gặp Santa -> Hoạt động & Quà mới)!");
                     }
+                } catch (Exception ignored) {
                 }
-            }
-        } catch (Exception ignored) {
+            });
         }
 
     }
@@ -252,12 +272,7 @@ public class Client implements Runnable {
     }
 
     public Player getPlayerByID(int playerId) {
-        for (Player player : players) {
-            if (player != null && player.id == playerId) {
-                return player;
-            }
-        }
-        return null;
+        return this.players_id.get((long) playerId);
     }
 
     @Override

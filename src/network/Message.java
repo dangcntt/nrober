@@ -20,6 +20,8 @@ public class Message implements IMessage {
     private ByteArrayInputStream is;
     private DataInputStream dis;
     private byte[] inData;
+    private volatile byte[] cachedOutData;
+    private volatile int cachedOutLen = -1;
 
     public Message(int command) {
         this((byte) command);
@@ -50,20 +52,42 @@ public class Message implements IMessage {
 
     @Override
     public byte[] getData() {
-        if (this.os != null) {
-            return this.os.toByteArray();
+        ByteArrayOutputStream out = this.os;
+        if (out != null) {
+            int curSize = out.size();
+            byte[] cached = this.cachedOutData;
+            if (cached != null && this.cachedOutLen == curSize) {
+                return cached;
+            }
+            byte[] bytes = out.toByteArray();
+            this.cachedOutData = bytes;
+            this.cachedOutLen = bytes.length;
+            return bytes;
         }
-        return this.inData != null ? this.inData.clone() : new byte[0];
+        byte[] cached = this.cachedOutData;
+        if (cached != null) {
+            return cached;
+        }
+        return this.inData != null ? this.inData : new byte[0];
     }
 
     @Override
     public void cleanup() {
         try {
+            ByteArrayOutputStream out = this.os;
+            if (out != null) {
+                int curSize = out.size();
+                if (this.cachedOutData == null || this.cachedOutLen != curSize) {
+                    byte[] bytes = out.toByteArray();
+                    this.cachedOutData = bytes;
+                    this.cachedOutLen = bytes.length;
+                }
+            }
             if (this.is != null) {
                 this.is.close();
             }
-            if (this.os != null) {
-                this.os.close();
+            if (out != null) {
+                out.close();
             }
             if (this.dis != null) {
                 this.dis.close();
@@ -83,6 +107,8 @@ public class Message implements IMessage {
         this.dos = null;
         this.os = null;
         this.inData = null;
+        this.cachedOutData = null;
+        this.cachedOutLen = -1;
     }
 
     @Override
