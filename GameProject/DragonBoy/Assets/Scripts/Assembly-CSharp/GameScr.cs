@@ -6410,8 +6410,8 @@ public class GameScr : mScreen, IChatable
 								}
 								else if (TileMap.zoneID != indexSelect)
 								{
-									Service.gI().requestChangeZone(indexSelect, indexItemUse);
 									InfoDlg.showWait();
+									Service.gI().requestChangeZone(indexSelect, indexItemUse);
 								}
 								else
 								{

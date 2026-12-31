@@ -741,6 +741,7 @@ public class ServerListScreen : mScreen, IActionListener
 			center = new Command(string.Empty, this, 4, null);
 			if (!isGetData)
 			{
+				Service.gI().setClientType();
 				Service.gI().getResource(1, null);
 				if (!GameCanvas.isTouch)
 				{

@@ -1196,8 +1196,14 @@ public class Controller : IMessageHandler
 						mSystem.println(">>>strVersion: nulll: " + num112);
 					if (Session_ME.gI().isCompareIPConnect())
 					{
-						if (num112 == -1 || num112 != num111)
+						bool missingCoreTiles = mGraphics.zoomLevel >= 2
+							&& Rms.loadRMS("x" + mGraphics.zoomLevel + "1$1") == null
+							&& Rms.loadRMS("x" + mGraphics.zoomLevel + "2$1") == null
+							&& Rms.loadRMS("x" + mGraphics.zoomLevel + "3$1") == null;
+						if (num112 == -1 || num112 != num111 || missingCoreTiles)
 						{
+							if (missingCoreTiles)
+								Rms.DeleteStorage("ResVersion");
 							TileMap.ClearTileSetCache();
 							ImgByName.hashImagePath.clear();
 							GameCanvas.serverScreen.show2();

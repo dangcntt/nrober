@@ -894,6 +894,8 @@ public class Service
 
 	public void requestChangeZone(int zoneId, int indexUI)
 	{
+		if (!Mod.Auto.AutoZone.TryGateManualOrAutoZoneChange(zoneId))
+			return;
 		Message message = new Message((sbyte)21);
 		try
 		{
