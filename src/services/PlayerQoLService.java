@@ -166,7 +166,7 @@ public class PlayerQoLService {
             }
         }
 
-        sb.append("\nMẹo: Ghé Santa → Tủ Hào Quang để xem, phối & lưu vĩnh viễn!");
+        sb.append("\nMẹo: Ghé Santa chọn Tủ Hào Quang để xem, phối và lưu vĩnh viễn.");
         Service.gI().sendThongBaoOK(player, sb.toString());
     }
 
@@ -661,18 +661,17 @@ public class PlayerQoLService {
         if (count >= 5) {
             if (!winnerClaimed[0]) {
                 winnerClaimed[0] = true;
-                out.add("- " + label + ": " + displayCount + "/5 [MỞ] → " + auraText);
+                out.add("- " + label + ": " + displayCount + "/5 đang kích hoạt " + auraText);
             } else {
-                out.add("- " + label + ": " + displayCount + "/5 [ĐỦ - " + shadowReason + "] → " + auraText);
+                out.add("- " + label + ": " + displayCount + "/5 đã đủ món " + auraText);
             }
         } else {
-            out.add("- " + label + ": " + displayCount + "/5 (5/5 → " + auraText + ")");
+            out.add("- " + label + ": " + displayCount + "/5 đủ 5 món mở " + auraText);
         }
     }
 
     private String formatAuraBundle(int backId) {
-        String name = (backId >= 285 && backId <= 294) ? AURA_NAMES[backId - 285] : ("#" + backId);
-        return "#" + backId + " " + name + " (vòng #" + (backId + 20) + " / trước #" + (backId + 10) + ")";
+        return (backId >= 285 && backId <= 294) ? AURA_NAMES[backId - 285] : "Hiệu ứng đặc biệt";
     }
 
     private int resolveCostumeAuraId(int templateId) {

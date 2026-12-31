@@ -58,7 +58,7 @@ public class PetEvolutionService {
 
     public static final ZoneId SERVER_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    public static final int MAX_EVO_TIER = 3;
+    public static final int MAX_EVO_TIER = 5;
     public static final int MAX_BOND_LEVEL = 10;
     public static final int DAILY_BOND_EXP_CAP = 500;
     public static final int MAX_AWAKE_LEVEL = 5;
@@ -86,11 +86,13 @@ public class PetEvolutionService {
     // Hồi sinh tự động Bond Lv10 (1 lần / 5 phút trong PvE)
     public static final long BOND_LV10_REVIVE_COOLDOWN_MS = 300_000L;
 
-    // Mốc tiến hóa S2b Calibrated: 40 / 100 / 200 TV (item 457)
+    // Mốc tiến hóa tinh gọn 5 bậc (thành công tuyệt đối, tự nâng cấp Chiêu 5 tương ứng bậc)
     private static final EvoTierSpec[] EVO_SPECS = new EvoTierSpec[]{
-        new EvoTierSpec(1, 40_000_000_000L,  40, 1000,  50,  8,  0, 2),
-        new EvoTierSpec(2, 80_000_000_000L, 100, 2500, 120, 16, 15, 4),
-        new EvoTierSpec(3, 120_000_000_000L, 200, 5000, 250, 25, 15, 5)
+        new EvoTierSpec(1,  40_000_000_000L,  50, 1000,  60,  6,  0, 1),
+        new EvoTierSpec(2,  60_000_000_000L, 100, 2000, 120, 12, 10, 2),
+        new EvoTierSpec(3,  80_000_000_000L, 180, 3500, 220, 18, 15, 3),
+        new EvoTierSpec(4, 100_000_000_000L, 300, 5500, 350, 25, 20, 4),
+        new EvoTierSpec(5, 120_000_000_000L, 500, 8000, 500, 35, 25, 5)
     };
 
     // Ngưỡng tổng EXP Duyên phận cho từng cấp 1..10
@@ -292,12 +294,19 @@ public class PetEvolutionService {
         return Math.min(50, reduce);
     }
 
+    public static int getEffectiveAwakeLevel(PetEvolutionState state) {
+        if (state == null) {
+            return 0;
+        }
+        return Math.min(MAX_AWAKE_LEVEL, Math.max(state.awakeLevel, state.evoTier));
+    }
+
     public static int getSkill5CooldownReducePct(PetEvolutionState state) {
-        return state == null ? 0 : Math.min(30, state.awakeLevel * 6);
+        return Math.min(30, getEffectiveAwakeLevel(state) * 6);
     }
 
     public static int getSkill5DamageBonusPct(PetEvolutionState state) {
-        return state == null ? 0 : Math.min(25, state.awakeLevel * 5);
+        return Math.min(25, getEffectiveAwakeLevel(state) * 5);
     }
 
     public static boolean isMasterTlGoldShared(PetEvolutionState state) {
@@ -305,7 +314,7 @@ public class PetEvolutionService {
     }
 
     public static boolean hasAutoRevivePerk(PetEvolutionState state) {
-        return state != null && state.bondLevel >= 10;
+        return state != null && (state.evoTier >= MAX_EVO_TIER || state.bondLevel >= 10);
     }
 
     public static boolean isPassiveAuraSlotUnlocked(PetEvolutionState state) {
@@ -401,7 +410,7 @@ public class PetEvolutionService {
                 PetEvolutionState current = loadOrInitForUpdate(con, master.id);
                 if (current.evoTier >= MAX_EVO_TIER) {
                     safeRollback(con);
-                    return fail(master, "Đệ tử đã đạt bậc tiến hóa tối đa (Tier 3).", current);
+                    return fail(master, "Đệ tử đã đạt bậc tiến hóa tối đa.", current);
                 }
 
                 EvoTierSpec nextSpec = getEvoSpec(current.evoTier + 1);
@@ -415,21 +424,21 @@ public class PetEvolutionService {
                             + " tỷ sức mạnh.", current);
                 }
 
-                // Kiểm tra chi phí S2b: 40 / 100 / 200 TV + Gem + Hồn BT (934) trong khóa master.inventory
+                // Kiểm tra chi phí: Thỏi Vàng + Ngọc Xanh + Hồn Bông Tai trong khóa master.inventory
                 synchronized (master.inventory) {
                     Item tv = InventoryService.gI().findItemBag(master, ConstItem.THOI_VANG);
                     if (tv == null || tv.quantity < nextSpec.tvCost) {
                         safeRollback(con);
-                        return fail(master, "Cần " + nextSpec.tvCost + " Thỏi vàng (457).", current);
+                        return fail(master, "Cần " + nextSpec.tvCost + " Thỏi Vàng để tiến hóa.", current);
                     }
                     if (master.inventory.gem < nextSpec.gemCost) {
                         safeRollback(con);
-                        return fail(master, "Cần " + nextSpec.gemCost + " ngọc xanh.", current);
+                        return fail(master, "Cần " + nextSpec.gemCost + " Ngọc Xanh để tiến hóa.", current);
                     }
                     Item honBt = InventoryService.gI().findItemBag(master, ConstItem.MANH_HON_BONG_TAI);
                     if (honBt == null || honBt.quantity < nextSpec.honBtCost) {
                         safeRollback(con);
-                        return fail(master, "Cần " + nextSpec.honBtCost + " Hồn Bông Tai (934).", current);
+                        return fail(master, "Cần " + nextSpec.honBtCost + " Hồn Bông Tai để tiến hóa.", current);
                     }
 
                     // Trừ tài nguyên
@@ -442,23 +451,31 @@ public class PetEvolutionService {
                     paidSpec = nextSpec;
                 }
 
+                int nextAwake = Math.min(MAX_AWAKE_LEVEL, Math.max(current.awakeLevel, nextSpec.tier));
+
                 // Cập nhật DB NGOÀI synchronized (master.inventory)
-                final String updateSql = "UPDATE pet_evolution SET evo_tier = ? WHERE player_id = ?";
+                final String updateSql = "UPDATE pet_evolution SET evo_tier = ?, awake_level = ? WHERE player_id = ?";
                 try (PreparedStatement ps = con.prepareStatement(updateSql)) {
                     ps.setInt(1, nextSpec.tier);
-                    ps.setLong(2, master.id);
+                    ps.setInt(2, nextAwake);
+                    ps.setLong(3, master.id);
                     ps.executeUpdate();
                 }
 
                 con.commit();
                 paid = false;
 
-                // Mở khóa ô trang bị 7-8 cho cả pet cũ (typePet 0/1) từ Tier 1
+                // Mở khóa ô trang bị 7-8 cho cả pet cũ (typePet 0/1) từ Bậc 1
                 ensurePetGearSlotsUnlocked(master.pet, nextSpec.tier);
 
-                if (nextSpec.tier == MAX_EVO_TIER) {
+                if (nextSpec.tier == 3) {
                     enqueueTier3MilestoneReward(master);
                 }
+
+                PetEvolutionState updated = new PetEvolutionState(
+                        master.id, nextSpec.tier, current.bondExp, current.bondLevel,
+                        current.awakeSkillIdx, nextAwake, current.dailyBondExp, current.dailyResetYmd);
+                stateCache.put(master.id, updated);
 
                 Service.gI().sendMoney(master);
                 InventoryService.gI().sendItemBags(master);
@@ -466,13 +483,10 @@ public class PetEvolutionService {
                 master.nPoint.calPoint();
                 Service.gI().point(master);
 
-                PetEvolutionState updated = new PetEvolutionState(
-                        master.id, nextSpec.tier, current.bondExp, current.bondLevel,
-                        current.awakeSkillIdx, current.awakeLevel, current.dailyBondExp, current.dailyResetYmd);
-                String okMsg = "Tiến hóa Đệ Tử lên Tier " + nextSpec.tier
-                        + " thành công! (+" + nextSpec.statBonusPct + "% HP/KI/SĐ)";
+                String okMsg = "Tiến hóa Đệ Tử lên bậc " + nextSpec.tier
+                        + " thành công. Tăng " + nextSpec.statBonusPct
+                        + " phần trăm HP, KI, Sức đánh và tự nâng Chiêu 5 lên cấp " + nextAwake + ".";
                 Service.gI().sendThongBao(master, okMsg);
-                stateCache.put(master.id, updated);
                 return new ActionResult(true, okMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);
@@ -597,17 +611,17 @@ public class PetEvolutionService {
                 PetEvolutionState current = loadOrInitForUpdate(con, master.id);
                 if (current.evoTier < 1) {
                     safeRollback(con);
-                    return fail(master, "Cần tiến hóa Đệ Tử tối thiểu Tier 1 để thức tỉnh chiêu 5.", current);
+                    return fail(master, "Cần tiến hóa Đệ Tử tối thiểu bậc 1 để thức tỉnh chiêu 5.", current);
                 }
                 EvoTierSpec spec = getEvoSpec(current.evoTier);
                 int maxAllowed = spec != null ? spec.maxAwakeLevel : 0;
                 if (current.awakeLevel >= MAX_AWAKE_LEVEL) {
                     safeRollback(con);
-                    return fail(master, "Chiêu 5 đã thức tỉnh tối đa (Lv5).", current);
+                    return fail(master, "Chiêu 5 đã thức tỉnh tối đa.", current);
                 }
                 if (current.awakeLevel >= maxAllowed) {
                     safeRollback(con);
-                    return fail(master, "Hãy tiến hóa Đệ Tử lên bậc cao hơn để vượt trần thức tỉnh Lv" + maxAllowed + ".", current);
+                    return fail(master, "Hãy tiến hóa Đệ Tử lên bậc cao hơn để tăng thêm cấp thức tỉnh.", current);
                 }
 
                 int stepIdx = current.awakeLevel; // 0..4
@@ -621,12 +635,12 @@ public class PetEvolutionService {
                     Item tv = InventoryService.gI().findItemBag(master, ConstItem.THOI_VANG);
                     if (tv == null || tv.quantity < tvCost) {
                         safeRollback(con);
-                        return fail(master, "Cần " + tvCost + " Thỏi vàng (457).", current);
+                        return fail(master, "Cần " + tvCost + " Thỏi Vàng để thức tỉnh chiêu 5.", current);
                     }
                     Item honBt = InventoryService.gI().findItemBag(master, ConstItem.MANH_HON_BONG_TAI);
                     if (honBt == null || honBt.quantity < honBtCost) {
                         safeRollback(con);
-                        return fail(master, "Cần " + honBtCost + " Hồn Bông Tai (934).", current);
+                        return fail(master, "Cần " + honBtCost + " Hồn Bông Tai để thức tỉnh chiêu 5.", current);
                     }
 
                     // Trừ phí nâng cấp
@@ -771,7 +785,7 @@ public class PetEvolutionService {
                 master.id <= Integer.MAX_VALUE ? Integer.valueOf((int) master.id) : null,
                 "EVENT",
                 refKey,
-                "Quà Mốc Tiến Hóa Đệ Tử Tier 3",
+                "Quà mốc Tiến Hóa Đệ Tử bậc 3",
                 ITEM_CHEST_PET_SUPPLY,
                 1,
                 optsJson,

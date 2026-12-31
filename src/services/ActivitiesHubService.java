@@ -465,27 +465,73 @@ public final class ActivitiesHubService {
 
     private void openEndgameMenu(Player player) {
         NpcService.gI().createMenuConMeo(player, MENU_ENDGAME, -1,
-                "|2|SỨC MẠNH ĐỈNH CAO\n|0|Đột phá Chuyển Sinh Vũ Trụ, tiến hóa Đệ Tử 2.0 và mở khóa Bách Khoa Toàn Thư:",
-                "Chuyển Sinh\nVũ Trụ (CS1-5)",
-                "Đệ Tử\nTiến Hóa 2.0",
+                "|2|SỨC MẠNH ĐỈNH CAO\n|0|Chọn tính năng muốn nâng cấp",
+                "Chuyển Sinh",
+                "Tiến Hóa\nĐệ Tử",
                 "Bách Khoa\nToàn Thư",
                 "Quay lại");
+    }
+
+    private static int countItemBag(Player player, int itemId) {
+        if (player == null || player.inventory == null || player.inventory.itemsBag == null) {
+            return 0;
+        }
+        int total = 0;
+        for (Item item : player.inventory.itemsBag) {
+            if (item != null && item.isNotNullItem() && item.template != null && item.template.id == itemId) {
+                total += item.quantity;
+            }
+        }
+        return total;
     }
 
     private void openAscensionMenu(Player player) {
         AscensionService.AscensionState st = AscensionService.gI().getOrLoad(player.id);
         int lv = st != null ? st.rebirthLevel : 0;
-        int pts = st != null ? st.talentPoints : 0;
-        String msg = "|2|CHUYỂN SINH VŨ TRỤ (CS1 – CS5)\n"
-                + "|0|Bậc hiện tại: CS" + lv + "/5\n"
-                + "Điểm Thiên Phú còn trống: " + pts + "\n"
-                + "Đột phá giữ nguyên 100% đồ, kỹ năng, đệ tử, Bang hội!";
-        NpcService.gI().createMenuConMeo(player, MENU_ASCENSION, -1, msg,
-                "Đột Phá\nChuyển Sinh",
-                "Nhánh\nChiến Tranh (4)",
-                "Nhánh\nPhòng Thủ (4)",
-                "Nhánh\nKinh Tế (4)",
-                "Tẩy Điểm\nThiên Phú",
+        StringBuilder sb = new StringBuilder();
+        sb.append("|2|CHUYỂN SINH NHÂN VẬT\n");
+        sb.append("|0|Hiện tại: Bậc ").append(lv).append(" trên ").append(AscensionService.MAX_REBIRTH_LEVEL);
+        if (lv > 0) {
+            AscensionService.TierSpec curSpec = AscensionService.getTierSpec(lv);
+            if (curSpec != null) {
+                sb.append(" ").append(curSpec.title);
+            }
+            sb.append("\nHệ đang chọn: ")
+                    .append(AscensionService.getPresetDisplayName(AscensionService.detectActivePreset(st)));
+            if (curSpec != null) {
+                sb.append("\nThưởng bậc: tăng ").append(curSpec.baseCapBonusPct)
+                        .append(" phần trăm sức đánh và ").append(curSpec.critBonus)
+                        .append(" phần trăm chí mạng");
+            }
+        }
+        sb.append("\n");
+        if (lv < AscensionService.MAX_REBIRTH_LEVEL) {
+            AscensionService.TierSpec next = AscensionService.getTierSpec(lv + 1);
+            long powerB = player.nPoint != null ? player.nPoint.power / 1_000_000_000L : 0L;
+            long reqB = AscensionService.REBIRTH_POWER_REQ / 1_000_000_000L;
+            int curTv = countItemBag(player, consts.ConstItem.THOI_VANG);
+            int curGem = player.inventory != null ? player.inventory.gem : 0;
+            int curHon = countItemBag(player, consts.ConstItem.MANH_HON_BONG_TAI);
+            if (next != null) {
+                sb.append("Lên Bậc ").append(next.level).append(" ").append(next.title).append(" cần\n");
+                sb.append("Sức mạnh: ").append(powerB).append(" tỷ trên ").append(reqB)
+                        .append(" tỷ (").append(powerB >= reqB ? "Đủ" : "Thiếu").append(")\n");
+                sb.append("Thỏi Vàng: ").append(curTv).append(" trên ").append(next.tvCost)
+                        .append(" (").append(curTv >= next.tvCost ? "Đủ" : "Thiếu").append(")\n");
+                sb.append("Ngọc Xanh: ").append(curGem).append(" trên ").append(next.gemCost)
+                        .append(" (").append(curGem >= next.gemCost ? "Đủ" : "Thiếu").append(")\n");
+                sb.append("Hồn Bông Tai: ").append(curHon).append(" trên ").append(next.bossMatCost)
+                        .append(" (").append(curHon >= next.bossMatCost ? "Đủ" : "Thiếu").append(")\n");
+                sb.append("Giữ nguyên toàn bộ sức mạnh, đồ, kỹ năng và đệ tử");
+            }
+        } else {
+            sb.append("Bạn đã đạt cảnh giới cao nhất Bậc 5 Siêu Việt");
+        }
+        NpcService.gI().createMenuConMeo(player, MENU_ASCENSION, -1, sb.toString(),
+                lv < AscensionService.MAX_REBIRTH_LEVEL ? "Đột Phá\nBậc Tiếp" : "Đã Đạt\nTối Đa",
+                "Đổi Hệ\nSăn Boss",
+                "Đổi Hệ\nTrâu Bò",
+                "Đổi Hệ\nCày Cuốc",
                 "Quay lại");
     }
 
@@ -515,17 +561,41 @@ public final class ActivitiesHubService {
     private void openPet2Menu(Player player) {
         PetEvolutionService.PetEvolutionState st = PetEvolutionService.gI().getOrLoad(player.id);
         int evo = st != null ? st.evoTier : 0;
-        int bondLv = st != null ? st.bondLevel : 0;
-        int bondExp = st != null ? st.bondExp : 0;
-        int awake = st != null ? st.awakeLevel : 0;
-        String msg = "|2|ĐỆ TỬ TIẾN HÓA 2.0\n"
-                + "|0|Bậc tiến hóa: " + evo + "/3\n"
-                + "Cấp Gắn Kết: Lv " + bondLv + " (" + bondExp + " EXP)\n"
-                + "Thức tỉnh Chiêu 5: Lv " + awake + "/5\n"
-                + "Hợp thể BT4: " + (PetEvolutionService.isPorata4Fusion(player) ? "Đang bật" : "Chưa bật");
-        NpcService.gI().createMenuConMeo(player, MENU_PET2, -1, msg,
-                "Tiến Hóa\nĐệ Tử",
-                "Thức Tỉnh\nChiêu 5",
+        int bondLv = st != null ? st.bondLevel : 1;
+        StringBuilder sb = new StringBuilder();
+        sb.append("|2|TIẾN HÓA ĐỆ TỬ\n");
+        sb.append("|0|Hiện tại: Bậc ").append(evo).append(" trên ").append(PetEvolutionService.MAX_EVO_TIER).append("\n");
+        if (evo > 0) {
+            PetEvolutionService.EvoTierSpec cur = PetEvolutionService.getEvoSpec(evo);
+            int effAwake = PetEvolutionService.getEffectiveAwakeLevel(st);
+            sb.append("Đang tăng: ").append(cur != null ? cur.statBonusPct : 0)
+                    .append(" phần trăm HP, KI và Sức đánh đệ\n");
+            sb.append("Chiêu 5 thức tỉnh tự động: Cấp ").append(effAwake).append("\n");
+        }
+        sb.append("Gắn kết tự động: Cấp ").append(bondLv).append(" trên ").append(PetEvolutionService.MAX_BOND_LEVEL).append("\n");
+        if (evo < PetEvolutionService.MAX_EVO_TIER) {
+            PetEvolutionService.EvoTierSpec next = PetEvolutionService.getEvoSpec(evo + 1);
+            long petB = (player.pet != null && player.pet.nPoint != null) ? player.pet.nPoint.power / 1_000_000_000L : 0L;
+            long reqB = next != null ? next.requiredPetPower / 1_000_000_000L : 0L;
+            int curTv = countItemBag(player, consts.ConstItem.THOI_VANG);
+            int curGem = player.inventory != null ? player.inventory.gem : 0;
+            int curHon = countItemBag(player, consts.ConstItem.MANH_HON_BONG_TAI);
+            if (next != null) {
+                sb.append("Lên Bậc ").append(next.tier).append(" (thành công tuyệt đối) cần\n");
+                sb.append("Sức mạnh đệ: ").append(petB).append(" tỷ trên ").append(reqB)
+                        .append(" tỷ (").append(petB >= reqB ? "Đủ" : "Thiếu").append(")\n");
+                sb.append("Thỏi Vàng: ").append(curTv).append(" trên ").append(next.tvCost)
+                        .append(" (").append(curTv >= next.tvCost ? "Đủ" : "Thiếu").append(")\n");
+                sb.append("Ngọc Xanh: ").append(curGem).append(" trên ").append(next.gemCost)
+                        .append(" (").append(curGem >= next.gemCost ? "Đủ" : "Thiếu").append(")\n");
+                sb.append("Hồn Bông Tai: ").append(curHon).append(" trên ").append(next.honBtCost)
+                        .append(" (").append(curHon >= next.honBtCost ? "Đủ" : "Thiếu").append(")");
+            }
+        } else {
+            sb.append("Đệ tử của bạn đã đạt bậc tiến hóa tối đa");
+        }
+        NpcService.gI().createMenuConMeo(player, MENU_PET2, -1, sb.toString(),
+                evo < PetEvolutionService.MAX_EVO_TIER ? "Tiến Hóa\nĐệ Tử" : "Đã Đạt\nTối Đa",
                 "Quay lại");
     }
 
@@ -917,14 +987,19 @@ public final class ActivitiesHubService {
                     AscensionService asc = AscensionService.gI();
                     switch (select) {
                         case 0 -> Service.gI().sendThongBaoOK(player, asc.ascend(player).message);
-                        case 1 -> openAscBranchMenu(player, MENU_ASC_WAR, "THIÊN PHÚ CHIẾN TRANH", new String[]{
-                            "+1 ST Boss", "+1 Xuyên Giáp", "+1 ST Chí Mạng", "+1 Kết Liễu T4", "Quay lại"});
-                        case 2 -> openAscBranchMenu(player, MENU_ASC_DEF, "THIÊN PHÚ PHÒNG THỦ", new String[]{
-                            "+1 HP%", "+1 Giảm ST%", "+1 Hồi HP%", "+1 Bất Tử T4", "Quay lại"});
-                        case 3 -> openAscBranchMenu(player, MENU_ASC_ECO, "THIÊN PHÚ KINH TẾ", new String[]{
-                            "+1 Vàng%", "+1 TNSM%", "+1 Tiết Oxy", "+1 Tiết Đậu T4", "Quay lại"});
-                        case 4 -> Service.gI().sendThongBaoOK(player, asc.respecTalents(player).message);
-                        case 5 -> openEndgameMenu(player);
+                        case 1 -> {
+                            asc.applyPresetBuild(player, AscensionService.PRESET_WAR);
+                            openAscensionMenu(player);
+                        }
+                        case 2 -> {
+                            asc.applyPresetBuild(player, AscensionService.PRESET_DEF);
+                            openAscensionMenu(player);
+                        }
+                        case 3 -> {
+                            asc.applyPresetBuild(player, AscensionService.PRESET_ECO);
+                            openAscensionMenu(player);
+                        }
+                        case 4 -> openEndgameMenu(player);
                         default -> {
                         }
                     }
@@ -978,8 +1053,7 @@ public final class ActivitiesHubService {
                     PetEvolutionService p2 = PetEvolutionService.gI();
                     switch (select) {
                         case 0 -> Service.gI().sendThongBaoOK(player, p2.evolvePet(player).message);
-                        case 1 -> Service.gI().sendThongBaoOK(player, p2.awakenSkill5(player).message);
-                        case 2 -> openEndgameMenu(player);
+                        case 1 -> openEndgameMenu(player);
                         default -> {
                         }
                     }

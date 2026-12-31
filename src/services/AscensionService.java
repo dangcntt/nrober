@@ -29,16 +29,16 @@ import utils.Logger;
  * Dịch vụ Chuyển Sinh / Đột Phá Cảnh Giới CS1–CS5 & Thiên Phú Nội Tại — Sprint 8 (S2b).
  * Được bảo vệ bởi cờ {@link EventManager#FEATURE_ASCENSION}.
  *
- * <p>Hiệu chỉnh chính thức theo {@code S2b Calibrated Target} (Spec 02 §6):
+ * <p>Hiệu chỉnh chính thức:
  * <ul>
- *   <li>CS1 Phá Kén: {@code 5B} vàng + {@code 500} gem → {@code +2%} trần, {@code +2} điểm.</li>
- *   <li>CS2 Thức Tỉnh: {@code 12B} vàng + {@code 1,000} gem + {@code 20} NL Boss → {@code +4%} trần, {@code +3} điểm.</li>
- *   <li>CS3 Thần Cảnh: {@code 25B} vàng + {@code 2,000} gem + {@code 50} NL Boss → {@code +6%} trần, {@code +1%} crit, {@code +4} điểm.</li>
- *   <li>CS4 Hủy Diệt: {@code 45B} vàng + {@code 4,000} gem + {@code 80} NL Boss → {@code +8%} trần, {@code +2%} crit, {@code +5} điểm.</li>
- *   <li>CS5 Siêu Việt: {@code 75B} vàng + {@code 6,000} gem + {@code 120} NL Boss → {@code +10%} trần, {@code +3%} crit,
- *       {@code +6} điểm (tổng {@code 20}), giữ nguyên {@code 120B} SM & trao Danh hiệu {@code #28}.</li>
+ *   <li>CS1 Phá Kén: {@code 50} TV + {@code 1,000} gem + {@code 50} Hồn BT → {@code +2%} trần, {@code +1%} crit, {@code +2} điểm.</li>
+ *   <li>CS2 Thức Tỉnh: {@code 120} TV + {@code 2,500} gem + {@code 120} Hồn BT → {@code +4%} trần, {@code +2%} crit, {@code +3} điểm.</li>
+ *   <li>CS3 Thần Cảnh: {@code 250} TV + {@code 5,000} gem + {@code 250} Hồn BT → {@code +6%} trần, {@code +3%} crit, {@code +4} điểm.</li>
+ *   <li>CS4 Hủy Diệt: {@code 450} TV + {@code 8,000} gem + {@code 400} Hồn BT → {@code +8%} trần, {@code +4%} crit, {@code +5} điểm.</li>
+ *   <li>CS5 Siêu Việt: {@code 750} TV + {@code 12,000} gem + {@code 600} Hồn BT → {@code +10%} trần, {@code +5%} crit,
+ *       {@code +6} điểm (tổng {@code 20}), trao Danh hiệu {@code #28}.</li>
  * </ul>
- * Bảo toàn 100% trang bị, kỹ năng, đệ tử, bang hội và <b>tiến độ nhiệm vụ chính</b>.
+ * Giữ nguyên 100% sức mạnh, trang bị, kỹ năng, đệ tử, bang hội và <b>tiến độ nhiệm vụ chính</b>.
  * Mọi phép tính chỉ số dùng {@code long} và kẹp trần {@code 2_000_000_000L} trước khi ép {@code int}.
  * Bảng DB: {@code player_ascension}.
  */
@@ -101,13 +101,18 @@ public class AscensionService {
     public static final String TALENT_ECO_OXY_SAVE = "eco_oxy_save";
     public static final String TALENT_ECO_BEAN_SAVE_T4 = "eco_bean_save_t4";
 
-    // Bảng mốc S2b Calibrated: CS1 5B / CS2 12B / CS3 25B / CS4 45B / CS5 75B
+    // Khóa Hệ Chuyên Biệt (1 bấm tự phân bổ toàn bộ điểm Thiên Phú)
+    public static final String PRESET_WAR = "WAR";
+    public static final String PRESET_DEF = "DEF";
+    public static final String PRESET_ECO = "ECO";
+
+    // Bảng mốc tinh gọn: Thỏi Vàng + Ngọc Xanh + Hồn Bông Tai, giữ nguyên sức mạnh cả 5 bậc
     private static final TierSpec[] TIER_SPECS = new TierSpec[]{
-        new TierSpec(1, "CS1 — Phá Kén",   5_000_000_000L,  500,   0,  2, 0, 2, false),
-        new TierSpec(2, "CS2 — Thức Tỉnh", 12_000_000_000L, 1000,  20,  4, 0, 3, false),
-        new TierSpec(3, "CS3 — Thần Cảnh", 25_000_000_000L, 2000,  50,  6, 1, 4, false),
-        new TierSpec(4, "CS4 — Hủy Diệt",  45_000_000_000L, 4000,  80,  8, 2, 5, false),
-        new TierSpec(5, "CS5 — Siêu Việt", 75_000_000_000L, 6000, 120, 10, 3, 6, true)
+        new TierSpec(1, "Phá Kén",    50,  1000,  50,  2, 1, 2, true),
+        new TierSpec(2, "Thức Tỉnh", 120,  2500, 120,  4, 2, 3, true),
+        new TierSpec(3, "Thần Cảnh", 250,  5000, 250,  6, 3, 4, true),
+        new TierSpec(4, "Hủy Diệt",  450,  8000, 400,  8, 4, 5, true),
+        new TierSpec(5, "Siêu Việt", 750, 12000, 600, 10, 5, 6, true)
     };
 
     private static final Map<String, TalentDef> TALENT_DEFS;
@@ -156,7 +161,7 @@ public class AscensionService {
     public static final class TierSpec {
         public final int level;
         public final String title;
-        public final long goldCost;
+        public final int tvCost;
         public final int gemCost;
         public final int bossMatCost;
         public final int baseCapBonusPct;
@@ -164,11 +169,11 @@ public class AscensionService {
         public final int talentPointsGain;
         public final boolean keepPower;
 
-        public TierSpec(int level, String title, long goldCost, int gemCost, int bossMatCost,
+        public TierSpec(int level, String title, int tvCost, int gemCost, int bossMatCost,
                 int baseCapBonusPct, int critBonus, int talentPointsGain, boolean keepPower) {
             this.level = level;
             this.title = title;
-            this.goldCost = goldCost;
+            this.tvCost = tvCost;
             this.gemCost = gemCost;
             this.bossMatCost = bossMatCost;
             this.baseCapBonusPct = baseCapBonusPct;
@@ -280,6 +285,118 @@ public class AscensionService {
             total += TIER_SPECS[i].talentPointsGain;
         }
         return Math.min(MAX_TOTAL_TALENT_POINTS, total);
+    }
+
+    private static String normalizePresetKey(String presetKey) {
+        if (presetKey == null) {
+            return PRESET_WAR;
+        }
+        String k = presetKey.trim().toUpperCase();
+        if (PRESET_DEF.equals(k)) {
+            return PRESET_DEF;
+        }
+        if (PRESET_ECO.equals(k)) {
+            return PRESET_ECO;
+        }
+        return PRESET_WAR;
+    }
+
+    public static String detectActivePreset(AscensionState state) {
+        if (state == null || state.rebirthLevel <= 0) {
+            return "";
+        }
+        int war = 0;
+        int def = 0;
+        int eco = 0;
+        for (Map.Entry<String, Integer> entry : state.talents.entrySet()) {
+            TalentDef td = TALENT_DEFS.get(entry.getKey());
+            int val = entry.getValue() != null ? Math.max(0, entry.getValue()) : 0;
+            if (td == null || val <= 0) {
+                continue;
+            }
+            if (PRESET_WAR.equals(td.branch)) {
+                war += val;
+            } else if (PRESET_DEF.equals(td.branch)) {
+                def += val;
+            } else if (PRESET_ECO.equals(td.branch)) {
+                eco += val;
+            }
+        }
+        if (def > war && def >= eco) {
+            return PRESET_DEF;
+        }
+        if (eco > war && eco > def) {
+            return PRESET_ECO;
+        }
+        return PRESET_WAR;
+    }
+
+    public static String getPresetDisplayName(String presetKey) {
+        if (PRESET_WAR.equals(presetKey)) {
+            return "Săn Boss";
+        }
+        if (PRESET_DEF.equals(presetKey)) {
+            return "Trâu Bò";
+        }
+        if (PRESET_ECO.equals(presetKey)) {
+            return "Cày Cuốc";
+        }
+        return "Chưa chọn";
+    }
+
+    private static Map<String, Integer> buildPresetTalents(String presetKey, int totalPoints) {
+        String key = normalizePresetKey(presetKey);
+        int remaining = Math.max(0, Math.min(MAX_TOTAL_TALENT_POINTS, totalPoints));
+        String[] primaries;
+        String t4Key;
+        String overflowKey;
+        if (PRESET_DEF.equals(key)) {
+            primaries = new String[]{TALENT_DEF_HP_PCT, TALENT_DEF_DMG_RED, TALENT_DEF_REGEN_PCT};
+            t4Key = TALENT_DEF_CHEAT_DEATH_T4;
+            overflowKey = TALENT_WAR_BOSS_DMG;
+        } else if (PRESET_ECO.equals(key)) {
+            primaries = new String[]{TALENT_ECO_TNSM, TALENT_ECO_TLGOLD, TALENT_ECO_OXY_SAVE};
+            t4Key = TALENT_ECO_BEAN_SAVE_T4;
+            overflowKey = TALENT_WAR_BOSS_DMG;
+        } else {
+            primaries = new String[]{TALENT_WAR_BOSS_DMG, TALENT_WAR_ARMOR_PEN, TALENT_WAR_CRIT_DMG};
+            t4Key = TALENT_WAR_EXEC_T4;
+            overflowKey = TALENT_DEF_HP_PCT;
+        }
+
+        Map<String, Integer> out = new HashMap<>();
+        int primarySum = 0;
+        boolean t4Taken = false;
+        while (remaining > 0) {
+            boolean progressed = false;
+            for (String pKey : primaries) {
+                if (remaining <= 0) {
+                    break;
+                }
+                int cur = getRank(out, pKey);
+                if (cur < 5) {
+                    out.put(pKey, cur + 1);
+                    primarySum++;
+                    remaining--;
+                    progressed = true;
+                    if (primarySum >= 6 && !t4Taken && remaining > 0) {
+                        out.put(t4Key, 1);
+                        t4Taken = true;
+                        remaining--;
+                    }
+                }
+            }
+            if (!progressed) {
+                int curOver = getRank(out, overflowKey);
+                if (curOver < 5) {
+                    out.put(overflowKey, curOver + 1);
+                    remaining--;
+                } else {
+                    break;
+                }
+            }
+        }
+        return out;
     }
 
     /**
@@ -395,6 +512,7 @@ public class AscensionService {
             Connection con = null;
             boolean paid = false;
             TierSpec paidSpec = null;
+            List<Item.ItemOption> savedTvOpts = null;
             List<Item.ItemOption> savedBossMatOpts = null;
             try {
                 con = DBConnecter.getConnectionServer();
@@ -403,7 +521,7 @@ public class AscensionService {
                 AscensionState current = loadOrInitForUpdate(con, player.id);
                 if (current.rebirthLevel >= MAX_REBIRTH_LEVEL) {
                     safeRollback(con);
-                    return fail(player, "Bạn đã đạt cảnh giới tối đa CS5 — Siêu Việt.", current);
+                    return fail(player, "Bạn đã đạt cảnh giới tối đa Chuyển Sinh bậc 5 Siêu Việt.", current);
                 }
 
                 TierSpec nextSpec = getTierSpec(current.rebirthLevel + 1);
@@ -412,30 +530,34 @@ public class AscensionService {
                     return fail(player, "Mốc chuyển sinh không hợp lệ.", current);
                 }
 
-                // Kiểm tra chi phí S2b (long gold an toàn dưới LIMIT_GOLD) & trừ tiền trong khóa player.inventory
                 int nextLevel = nextSpec.level;
-                int nextPoints = Math.min(MAX_TOTAL_TALENT_POINTS, current.talentPoints + nextSpec.talentPointsGain);
+                String activePreset = current.rebirthLevel > 0 ? detectActivePreset(current) : PRESET_WAR;
+                int totalPts = getTotalPointsForLevel(nextLevel);
+                Map<String, Integer> autoTalents = buildPresetTalents(activePreset, totalPts);
+                String autoTalentsJson = serializeTalentsJson(autoTalents);
                 long now = System.currentTimeMillis();
                 synchronized (player.inventory) {
-                    if (nextSpec.goldCost > Inventory.LIMIT_GOLD || player.inventory.gold < nextSpec.goldCost) {
+                    Item tv = InventoryService.gI().findItemBag(player, ConstItem.THOI_VANG);
+                    if (tv == null || tv.quantity < nextSpec.tvCost) {
                         safeRollback(con);
-                        return fail(player, "Cần " + (nextSpec.goldCost / 1_000_000_000L) + " tỷ vàng thô.", current);
+                        return fail(player, "Cần " + nextSpec.tvCost + " Thỏi Vàng để đột phá.", current);
                     }
                     if (player.inventory.gem < nextSpec.gemCost) {
                         safeRollback(con);
-                        return fail(player, "Cần " + nextSpec.gemCost + " ngọc xanh.", current);
+                        return fail(player, "Cần " + nextSpec.gemCost + " Ngọc Xanh để đột phá.", current);
                     }
                     Item bossMat = null;
                     if (nextSpec.bossMatCost > 0) {
                         bossMat = InventoryService.gI().findItemBag(player, bossMatItemId);
                         if (bossMat == null || bossMat.quantity < nextSpec.bossMatCost) {
                             safeRollback(con);
-                            return fail(player, "Cần " + nextSpec.bossMatCost + " nguyên liệu Boss (ID " + bossMatItemId + ").", current);
+                            return fail(player, "Cần " + nextSpec.bossMatCost + " Hồn Bông Tai để đột phá.", current);
                         }
                     }
 
                     // Trừ tài nguyên
-                    player.inventory.gold = Math.max(0L, player.inventory.gold - nextSpec.goldCost);
+                    savedTvOpts = snapshotItemOptions(tv);
+                    InventoryService.gI().subQuantityItemsBag(player, tv, nextSpec.tvCost);
                     player.inventory.subGem(nextSpec.gemCost);
                     if (nextSpec.bossMatCost > 0 && bossMat != null) {
                         savedBossMatOpts = snapshotItemOptions(bossMat);
@@ -447,11 +569,11 @@ public class AscensionService {
 
                 // Cập nhật DB NGOÀI synchronized (player.inventory)
                 final String updateSql = "UPDATE player_ascension "
-                        + "SET rebirth_level = ?, talent_points = ?, last_rebirth_at = ? "
+                        + "SET rebirth_level = ?, talent_points = 0, talent_json = ?, last_rebirth_at = ? "
                         + "WHERE player_id = ?";
                 try (PreparedStatement ps = con.prepareStatement(updateSql)) {
                     ps.setInt(1, nextLevel);
-                    ps.setInt(2, nextPoints);
+                    ps.setString(2, autoTalentsJson);
                     ps.setLong(3, now);
                     ps.setLong(4, player.id);
                     ps.executeUpdate();
@@ -460,39 +582,109 @@ public class AscensionService {
                 con.commit();
                 paid = false;
 
-                // Áp dụng đặt lại SM (CS1-CS4) hoặc giữ nguyên 120B (CS5); KHÔNG chạm playerTask!
+                // Giữ nguyên sức mạnh, cộng thưởng bậc mới; KHÔNG chạm playerTask!
                 applyPostAscensionStats(player, nextSpec);
 
                 if (nextLevel == MAX_REBIRTH_LEVEL) {
                     grantCs5BadgeAndMilestoneReward(player);
                 }
 
+                AscensionState updated = new AscensionState(
+                        player.id, nextLevel, 0, autoTalents, now, current.lastRespecAt);
+                stateCache.put(player.id, updated);
+
                 Service.gI().sendMoney(player);
                 InventoryService.gI().sendItemBags(player);
                 Service.gI().point(player);
                 Service.gI().Send_Info_NV(player);
 
-                AscensionState updated = new AscensionState(
-                        player.id, nextLevel, nextPoints, current.talents, now, current.lastRespecAt);
-                String okMsg = "Đột phá thành công " + nextSpec.title
-                        + "! Nhận +" + nextSpec.talentPointsGain + " điểm Thiên Phú.";
+                String okMsg = "Đột phá thành công Chuyển Sinh bậc " + nextSpec.level + " " + nextSpec.title
+                        + ". Đã tự cộng chỉ số hệ " + getPresetDisplayName(activePreset) + ".";
                 Service.gI().sendThongBao(player, okMsg);
-                stateCache.put(player.id, updated);
                 return new ActionResult(true, okMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);
+                boolean needTvInbox = false;
                 boolean needBossMatInbox = false;
                 if (paid && paidSpec != null) {
                     synchronized (player.inventory) {
-                        needBossMatInbox = !refundAscensionCost(player, paidSpec, bossMatItemId, savedBossMatOpts);
+                        long nextGem = (long) player.inventory.gem + paidSpec.gemCost;
+                        player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem));
+                        if (paidSpec.tvCost > 0) {
+                            needTvInbox = !refundItem(player, ConstItem.THOI_VANG, paidSpec.tvCost, savedTvOpts);
+                        }
+                        if (paidSpec.bossMatCost > 0) {
+                            needBossMatInbox = !refundItem(player, bossMatItemId, paidSpec.bossMatCost, savedBossMatOpts);
+                        }
                     }
+                }
+                if (needTvInbox && paidSpec != null && paidSpec.tvCost > 0) {
+                    enqueueRefundItemInbox(player, ConstItem.THOI_VANG, paidSpec.tvCost, savedTvOpts,
+                            "Hoàn trả Thỏi Vàng Chuyển Sinh");
                 }
                 if (needBossMatInbox && paidSpec != null && paidSpec.bossMatCost > 0) {
                     enqueueRefundItemInbox(player, bossMatItemId, paidSpec.bossMatCost, savedBossMatOpts,
-                            "Hoàn trả nguyên liệu Boss (Chuyển Sinh)");
+                            "Hoàn trả Hồn Bông Tai Chuyển Sinh");
                 }
                 Logger.logException(AscensionService.class, e, "ascend failed for player " + player.id);
                 return fail(player, "Đột phá thất bại do lỗi hệ thống, đã hoàn trả tài nguyên.", null);
+            } finally {
+                closeQuietly(con);
+            }
+        }
+    }
+
+    public ActionResult applyPresetBuild(Player player, String presetKey) {
+        if (!isEnabled()) {
+            return fail(player, "Tính năng Chuyển Sinh hiện đang tạm đóng.", null);
+        }
+        if (!isRealPlayer(player)) {
+            return new ActionResult(false, "Người chơi không hợp lệ.", null);
+        }
+        String normKey = normalizePresetKey(presetKey);
+        synchronized (lockForPlayer(player.id)) {
+            Connection con = null;
+            try {
+                con = DBConnecter.getConnectionServer();
+                con.setAutoCommit(false);
+
+                AscensionState current = loadOrInitForUpdate(con, player.id);
+                if (current.rebirthLevel < 1) {
+                    safeRollback(con);
+                    return fail(player, "Cần đạt tối thiểu Chuyển Sinh bậc 1 để chọn hệ.", current);
+                }
+
+                int totalPts = getTotalPointsForLevel(current.rebirthLevel);
+                Map<String, Integer> nextTalents = buildPresetTalents(normKey, totalPts);
+                String json = serializeTalentsJson(nextTalents);
+
+                final String updateSql = "UPDATE player_ascension SET talent_points = 0, talent_json = ? "
+                        + "WHERE player_id = ?";
+                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                    ps.setString(1, json);
+                    ps.setLong(2, player.id);
+                    ps.executeUpdate();
+                }
+
+                con.commit();
+                AscensionState updated = new AscensionState(
+                        player.id, current.rebirthLevel, 0, nextTalents,
+                        current.lastRebirthAt, current.lastRespecAt);
+                stateCache.put(player.id, updated);
+
+                if (player.nPoint != null) {
+                    player.nPoint.calPoint();
+                }
+                Service.gI().point(player);
+                Service.gI().Send_Info_NV(player);
+
+                String okMsg = "Đã chuyển sang hệ " + getPresetDisplayName(normKey) + " thành công.";
+                Service.gI().sendThongBao(player, okMsg);
+                return new ActionResult(true, okMsg, updated);
+            } catch (Exception e) {
+                safeRollback(con);
+                Logger.logException(AscensionService.class, e, "applyPresetBuild failed for player " + player.id);
+                return fail(player, "Không thể đổi hệ lúc này.", null);
             } finally {
                 closeQuietly(con);
             }
@@ -749,7 +941,7 @@ public class AscensionService {
                     player.id <= Integer.MAX_VALUE ? Integer.valueOf((int) player.id) : null,
                     "EVENT",
                     refKey,
-                    "Quà Mốc CS5 — Siêu Việt (#" + BADGE_CS5_ID + ")",
+                    "Quà mốc Chuyển Sinh bậc 5 Siêu Việt",
                     ITEM_CS5_MILESTONE_BOX,
                     1,
                     optsJson,
@@ -763,18 +955,21 @@ public class AscensionService {
     }
 
     private static boolean refundAscensionCost(Player player, TierSpec spec, int bossMatItemId,
-            List<Item.ItemOption> savedBossMatOpts) {
+            List<Item.ItemOption> savedTvOpts, List<Item.ItemOption> savedBossMatOpts) {
         if (player == null || player.inventory == null || spec == null) {
             return true;
         }
-        long nextGold = player.inventory.gold + spec.goldCost;
-        player.inventory.gold = (nextGold < 0L || nextGold > Inventory.LIMIT_GOLD) ? Inventory.LIMIT_GOLD : nextGold;
         long nextGem = (long) player.inventory.gem + spec.gemCost;
         player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem));
-        if (spec.bossMatCost > 0) {
-            return refundItem(player, bossMatItemId, spec.bossMatCost, savedBossMatOpts);
+        boolean tvOk = true;
+        if (spec.tvCost > 0) {
+            tvOk = refundItem(player, ConstItem.THOI_VANG, spec.tvCost, savedTvOpts);
         }
-        return true;
+        boolean matOk = true;
+        if (spec.bossMatCost > 0) {
+            matOk = refundItem(player, bossMatItemId, spec.bossMatCost, savedBossMatOpts);
+        }
+        return tvOk && matOk;
     }
 
     private static List<Item.ItemOption> snapshotItemOptions(Item item) {

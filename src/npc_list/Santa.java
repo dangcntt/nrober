@@ -43,17 +43,17 @@ public class Santa extends Npc {
         "Tinh Tú Vũ Trụ"
     };
 
-    private static final String[] AURA_SHORT_NAMES = {
-        "Vô Cực",
-        "Hủy Diệt",
-        "SSJ Thần Long",
-        "Kiếm Băng",
-        "Phượng Hoàng",
-        "Lôi Hắc Ám",
-        "Long Ngọc",
-        "Thiên Sứ",
-        "Huyết Ma",
-        "UI-Ego Vũ Trụ"
+    private static final String[] AURA_BUTTON_NAMES = {
+        "Bản Năng\nVô Cực",
+        "Bản Năng\nHủy Diệt",
+        "Thần Long\nXayda",
+        "Thần Kiếm\nBăng Giá",
+        "Phượng Hoàng\nLửa",
+        "Lôi Thần\nHắc Ám",
+        "Long Hồn\nNgọc Bảo",
+        "Thiên Sứ\nThánh Quang",
+        "Huyết Ma\nChiến Thần",
+        "Tinh Tú\nVũ Trụ"
     };
 
     private static final String OPT_SHOP = "Cửa hàng";
@@ -97,13 +97,20 @@ public class Santa extends Npc {
         if (backEffId >= 285 && backEffId <= 294) {
             return AURA_NAMES[backEffId - 285];
         }
-        return "#" + backEffId;
+        return "Mặc định";
+    }
+
+    private String getLayerShortName(int idx) {
+        if (idx >= 0 && idx < AURA_NAMES.length) {
+            return AURA_NAMES[idx];
+        }
+        return "Mặc định";
     }
 
     private String describeCurrentAura(Player player) {
-        String extras = "\nAura Đệ Tử: " + (player.petAuraSync ? "BẬT" : "TẮT")
-                + " | Huyết Chiến <30%: " + (player.dynamicCombatAura ? "BẬT" : "TẮT")
-                + (player.combatSurgeActive ? " (ĐANG BÙNG NỔ #293!)" : "");
+        String extras = "\nHào quang Đệ Tử: " + (player.petAuraSync ? "Đang bật" : "Đang tắt")
+                + "\nHuyết Chiến máu thấp: " + (player.dynamicCombatAura ? "Đang bật" : "Đang tắt")
+                + (player.combatSurgeActive ? " đang kích hoạt" : "");
         if (player.hideEquipAura) {
             return "Đang ẩn hào quang" + extras;
         }
@@ -111,86 +118,87 @@ public class Santa extends Npc {
         if (activeBack >= 285 && activeBack <= 294) {
             int ringId = player.customRingOverrideId > 0 ? player.customRingOverrideId : (activeBack + 20);
             int frontId = player.customFrontOverrideId > 0 ? player.customFrontOverrideId : (activeBack + 10);
+            boolean isFullSameSet = (ringId == activeBack + 20) && (frontId == activeBack + 10);
             String mode = player.customAuraOverrideId > 0 ? "Tùy chọn" : "Tự động";
-            return mode + ": " + getAuraName(activeBack)
-                    + " (Vòng #" + ringId + " | Sau #" + activeBack + " | Trước #" + frontId + ")"
+            if (isFullSameSet) {
+                return "Đang dùng: " + getAuraName(activeBack) + " (" + mode + ")" + extras;
+            }
+            return "Vòng đất: " + getAuraName(ringId - 20)
+                    + "\nLửa sau: " + getAuraName(activeBack)
+                    + "\nTia sét: " + getAuraName(frontId - 10)
                     + extras;
         }
         if (activeBack > 0) {
-            return "Đang bật hiệu ứng #" + activeBack + extras;
+            return "Đang bật hiệu ứng đặc biệt" + extras;
         }
-        return "Tự động theo Cải Trang / Full Set / Top 1–3 (chưa kích hoạt)" + extras;
+        return "Chế độ tự động theo trang bị và hạng Siêu Hạng" + extras;
     }
 
     private void openAuraMainMenu(Player player) {
         createOtherMenu(player, MENU_AURA_MAIN,
-                "Tủ Hào Quang 3 Lớp (miễn phí, tự lưu DB & giữ khi đổi map)\n"
+                "Tủ Hào Quang 3 Lớp\nMiễn phí, tự lưu và giữ khi đổi bản đồ\n"
                 + describeCurrentAura(player),
-                "Chọn Bộ\n1–5",
-                "Chọn Bộ\n6–10",
-                "Phối Lớp\nVòng/Sau/Trước",
-                "Tự động\n(Trang bị)",
+                "Chọn Bộ\n1 đến 5",
+                "Chọn Bộ\n6 đến 10",
+                "Phối Riêng\n3 Lớp",
+                "Tự Động\nTrang Bị",
                 "Ẩn\nHào Quang",
-                "Aura Đệ Tử:\n" + (player.petAuraSync ? "BẬT" : "TẮT"),
-                "Huyết Chiến <30%:\n" + (player.dynamicCombatAura ? "BẬT" : "TẮT"),
+                "Hào Quang Đệ\n" + (player.petAuraSync ? "Đang Bật" : "Đang Tắt"),
+                "Huyết Chiến\n" + (player.dynamicCombatAura ? "Đang Bật" : "Đang Tắt"),
                 "Đóng");
     }
 
     private void openAuraPresetsMenu(Player player, int page) {
         int start = page == 2 ? 5 : 0;
         int menuId = page == 2 ? MENU_AURA_PRESETS_2 : MENU_AURA_PRESETS_1;
-        String otherPageLabel = page == 2 ? "Bộ 1–5\n(285–289)" : "Bộ 6–10\n(290–294)";
+        String otherPageLabel = page == 2 ? "Xem Bộ\n1 đến 5" : "Xem Bộ\n6 đến 10";
         String[] buttons = new String[7];
         for (int i = 0; i < 5; i++) {
             int idx = start + i;
-            buttons[i] = "#" + AURA_BACK_IDS[idx] + "\n" + AURA_SHORT_NAMES[idx];
+            buttons[i] = AURA_BUTTON_NAMES[idx];
         }
         buttons[5] = otherPageLabel;
         buttons[6] = "Quay lại";
         createOtherMenu(player, menuId,
-                "Chọn nhanh Bộ Hào Quang 3 Lớp (Trang " + page + "/2)\n"
+                "Chọn Bộ Hào Quang 3 Lớp trang " + page + "\n"
                 + describeCurrentAura(player),
                 buttons);
     }
 
     private void openAuraMixHubMenu(Player player) {
         createOtherMenu(player, MENU_AURA_MIX_HUB,
-                "Phối Lớp Hào Quang (Mix & Match)\n"
+                "Phối Riêng Từng Lớp Hào Quang\n"
                 + describeCurrentAura(player),
-                "Vòng Trận Pháp\n(305–314)",
-                "Lửa Sau Lưng\n(285–294)",
-                "Tia Sét Trước\n(295–304)",
-                "Đồng Bộ\nTheo Lửa Sau",
+                "Vòng\nTrận Pháp",
+                "Lửa\nSau Lưng",
+                "Tia Sét\nTrước Mặt",
+                "Đồng Bộ\n3 Lớp",
                 "Quay lại");
     }
 
     private void openAuraLayerMenu(Player player, int layerType, int page) {
         int start = page == 2 ? 5 : 0;
-        int baseId;
         int menuId;
         String layerTitle;
         if (layerType == 2) {
-            baseId = 305;
             menuId = page == 2 ? MENU_AURA_MIX_RING_2 : MENU_AURA_MIX_RING_1;
-            layerTitle = "Vòng Trận Pháp (305–314)";
+            layerTitle = "Vòng Trận Pháp";
         } else if (layerType == 1) {
-            baseId = 295;
             menuId = page == 2 ? MENU_AURA_MIX_FRONT_2 : MENU_AURA_MIX_FRONT_1;
-            layerTitle = "Tia Sét Trước Mặt (295–304)";
+            layerTitle = "Tia Sét Trước Mặt";
         } else {
-            baseId = 285;
             menuId = page == 2 ? MENU_AURA_MIX_BACK_2 : MENU_AURA_MIX_BACK_1;
-            layerTitle = "Lửa Sau Lưng (285–294)";
+            layerTitle = "Lửa Sau Lưng";
         }
         String[] buttons = new String[7];
         for (int i = 0; i < 5; i++) {
             int idx = start + i;
-            buttons[i] = "#" + (baseId + idx) + "\n" + AURA_SHORT_NAMES[idx];
+            buttons[i] = AURA_BUTTON_NAMES[idx];
         }
-        buttons[5] = page == 2 ? "Trang 1/2" : "Trang 2/2";
+        buttons[5] = page == 2 ? "Trang 1" : "Trang 2";
         buttons[6] = "Quay lại";
         createOtherMenu(player, menuId,
-                "Đổi riêng " + layerTitle + " — Trang " + page + "/2\n"
+                "Chọn " + layerTitle + " trang " + page + "\n"
                 + describeCurrentAura(player),
                 buttons);
     }
@@ -209,8 +217,7 @@ public class Santa extends Npc {
         PlayerAuraPrefsDAO.saveNow(player);
         Service.gI().refreshEquipmentAura(player, true);
         Service.gI().sendThongBao(player,
-                "Đã kích hoạt " + getAuraName(backId)
-                + " (Vòng #" + (backId + 20) + " | Sau #" + backId + " | Trước #" + (backId + 10) + ")!");
+                "Đã kích hoạt hào quang " + getAuraName(backId) + ".");
     }
 
     private void ensureBackAuraForMix(Player player) {
@@ -237,18 +244,18 @@ public class Santa extends Npc {
             player.customRingOverrideId = effId;
             PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
-            Service.gI().sendThongBao(player, "Đã đổi Vòng Trận Pháp -> #" + effId + " (" + AURA_SHORT_NAMES[effId - 305] + ")!");
+            Service.gI().sendThongBao(player, "Đã đổi Vòng Trận Pháp sang " + getLayerShortName(effId - 305) + ".");
         } else if (layerType == 1) {
             ensureBackAuraForMix(player);
             player.customFrontOverrideId = effId;
             PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
-            Service.gI().sendThongBao(player, "Đã đổi Tia Sét Trước Mặt -> #" + effId + " (" + AURA_SHORT_NAMES[effId - 295] + ")!");
+            Service.gI().sendThongBao(player, "Đã đổi Tia Sét Trước Mặt sang " + getLayerShortName(effId - 295) + ".");
         } else {
             player.customAuraOverrideId = effId;
             PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
-            Service.gI().sendThongBao(player, "Đã đổi Lửa Sau Lưng -> #" + effId + " (" + AURA_SHORT_NAMES[effId - 285] + ")!");
+            Service.gI().sendThongBao(player, "Đã đổi Lửa Sau Lưng sang " + getLayerShortName(effId - 285) + ".");
         }
     }
 
@@ -364,10 +371,10 @@ public class Santa extends Npc {
                         Service.gI().refreshEquipmentAura(player, true);
                         if (player.activeEquipAuraId > 0) {
                             Service.gI().sendThongBao(player,
-                                    "Đã bật tự động theo trang bị / Top: " + getAuraName(player.activeEquipAuraId) + "!");
+                                    "Đã bật tự động theo trang bị: " + getAuraName(player.activeEquipAuraId) + ".");
                         } else {
                             Service.gI().sendThongBao(player,
-                                    "Đã bật chế độ tự động (mặc Cải Trang VIP / Full Set 5/5 / Top 1–3 để kích hoạt).");
+                                    "Đã bật chế độ tự động theo trang bị và hạng Siêu Hạng.");
                         }
                         break;
                     case 4:
@@ -398,7 +405,7 @@ public class Santa extends Npc {
                         PlayerAuraPrefsDAO.saveNow(player);
                         Service.gI().checkDynamicCombatAura(player);
                         Service.gI().sendThongBao(player,
-                                "Đã " + (player.dynamicCombatAura ? "BẬT" : "TẮT") + " Huyết Chiến (<30% HP -> #293)!");
+                                "Đã " + (player.dynamicCombatAura ? "bật" : "tắt") + " hiệu ứng Huyết Chiến khi máu thấp.");
                         openAuraMainMenu(player);
                         break;
                     default:
@@ -434,7 +441,7 @@ public class Santa extends Npc {
                         player.auraPrefsDirty = true;
                         PlayerAuraPrefsDAO.saveNow(player);
                         Service.gI().refreshEquipmentAura(player, true);
-                        Service.gI().sendThongBao(player, "Đã đồng bộ Vòng Trận Pháp & Tia Sét theo Lửa Sau Lưng!");
+                        Service.gI().sendThongBao(player, "Đã đồng bộ cả 3 lớp theo Lửa Sau Lưng.");
                         openAuraMixHubMenu(player);
                         break;
                     case 4:
