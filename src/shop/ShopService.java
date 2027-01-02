@@ -1249,6 +1249,12 @@ public class ShopService {
         int percent = BadgesTaskService.sendPercenBadgesTask(pl, idEffect);
 
         if (percent < 100) {
+            if ((is.temp.id == 1998 || is.temp.id == 1999)
+                    && InventoryService.gI().findItemBag(pl, is.temp.id) != null) {
+                Service.gI().sendThongBao(pl,
+                        "Hãy bấm Sử dụng trực tiếp [" + is.temp.name + "] trong Hành trang để kích hoạt danh hiệu!");
+                return;
+            }
             Service.gI().sendThongBao(pl, "Bạn chưa mở khóa danh hiệu này");
             return;
         }
@@ -1292,6 +1298,11 @@ public class ShopService {
             return;
         }
         BadgesService.turnOnBadges(pl, idEffect);
+        if (pl.badges != null) {
+            pl.badges.idBadges = idEffect;
+            pl.badges.lastTimeSendBadges = System.currentTimeMillis();
+        }
+        Service.gI().sendBadgesPlayer(pl, 5, idEffect);
         Service.gI().sendThongBao(pl, "Đã đổi danh hiệu sang " + is.temp.name);
         pl.lastTimeChangeBadges = System.currentTimeMillis() + 3000;
         pl.nPoint.calPoint();

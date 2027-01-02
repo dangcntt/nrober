@@ -180,8 +180,7 @@ public final class SprintItemUseService {
                     }
                 } catch (Exception ignored) {
                 }
-                Service.gI().sendThongBaoOK(pl,
-                        item.template.name + "\nĐã ghi nhận thành tựu vào Bách Khoa Toàn Thư (Codex)!");
+                services_func.UseItem.gI().useDanhHieuItem(pl, item, false, 30);
                 return true;
             }
             default -> {

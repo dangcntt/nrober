@@ -1273,14 +1273,26 @@ public class InventoryService {
     }
 
     public int getParam(Player player, int idoption, int itemID) {
+        if (player == null || player.inventory == null || player.inventory.itemsBag == null) {
+            return 0;
+        }
+        long fallbackQty = 0L;
         for (Item it : player.inventory.itemsBag) {
-            if (it != null && it.itemOptions != null && it.isNotNullItem() && it.template.id == itemID) {
-                for (ItemOption iop : it.itemOptions) {
-                    if (iop.optionTemplate.id == idoption) {
-                        return iop.param;
+            if (it != null && it.isNotNullItem() && it.template != null && it.template.id == itemID) {
+                if (it.itemOptions != null) {
+                    for (ItemOption iop : it.itemOptions) {
+                        if (iop != null && iop.optionTemplate != null && iop.optionTemplate.id == idoption) {
+                            return iop.param;
+                        }
                     }
                 }
+                if (idoption == 31 && it.quantity > 0) {
+                    fallbackQty += it.quantity;
+                }
             }
+        }
+        if (idoption == 31 && fallbackQty > 0L) {
+            return (int) Math.min(Integer.MAX_VALUE, fallbackQty);
         }
         return 0;
     }
@@ -1310,6 +1322,16 @@ public class InventoryService {
         }
         if (itemRemove != null) {
             removeItem(player.inventory.itemsBag, itemRemove);
+        } else if (!found && idoption == 31) {
+            int remaining = param;
+            for (int i = 0; i < player.inventory.itemsBag.size() && remaining > 0; i++) {
+                Item it = player.inventory.itemsBag.get(i);
+                if (it != null && it.isNotNullItem() && it.template != null && it.template.id == itemID && it.quantity > 0) {
+                    int take = Math.min(remaining, it.quantity);
+                    subQuantityItemsBag(player, it, take);
+                    remaining -= take;
+                }
+            }
         }
     }
 

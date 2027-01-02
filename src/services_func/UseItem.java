@@ -161,6 +161,15 @@ public class UseItem {
                 case DO_USE_ITEM -> {
                     if (player != null && player.inventory != null) {
                         if (index != -1) {
+                            if (where == 2 && player.inventory.itemsBox != null
+                                    && index >= 0 && index < player.inventory.itemsBox.size()) {
+                                Item boxItem = player.inventory.itemsBox.get(index);
+                                if (boxItem != null && boxItem.isNotNullItem()
+                                        && boxItem.template != null && boxItem.template.type == 36) {
+                                    UseItem.gI().useDanhHieuItem(player, boxItem, true);
+                                    return;
+                                }
+                            }
                             if (index < 0 || index >= player.inventory.itemsBag.size()) {
                                 return;
                             }
@@ -4634,7 +4643,15 @@ public class UseItem {
         Service.gI().sendThongBao(pl, "Bạn vừa nhận được " + it.template.name);
     }
 
-    private void useDanhHieuItem(Player pl, Item item) {
+    public void useDanhHieuItem(Player pl, Item item) {
+        useDanhHieuItem(pl, item, false, 3650);
+    }
+
+    public void useDanhHieuItem(Player pl, Item item, boolean fromBox) {
+        useDanhHieuItem(pl, item, fromBox, 3650);
+    }
+
+    public void useDanhHieuItem(Player pl, Item item, boolean fromBox, int defaultDays) {
         if (pl == null || item == null || item.template == null) {
             return;
         }
@@ -4651,7 +4668,7 @@ public class UseItem {
             Service.gI().sendThongBao(pl, "Danh hiệu không hợp lệ");
             return;
         }
-        int days = 3650; // Vĩnh viễn (~10 năm) nếu không có option hạn ngày #93
+        int days = defaultDays > 0 ? defaultDays : 3650; // Vĩnh viễn (~10 năm) nếu không có option hạn ngày #93
         if (item.itemOptions != null) {
             for (ItemOption io : item.itemOptions) {
                 if (io != null && io.optionTemplate != null && io.optionTemplate.id == 93 && io.param > 0) {
@@ -4697,9 +4714,17 @@ public class UseItem {
         }
         Service.gI().Send_Info_NV(pl);
         synchronized (pl.inventory) {
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+            if (fromBox) {
+                InventoryService.gI().subQuantityItemsBox(pl, item, 1);
+            } else {
+                InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+            }
         }
-        InventoryService.gI().sendItemBags(pl);
+        if (fromBox) {
+            InventoryService.gI().sendItemBox(pl);
+        } else {
+            InventoryService.gI().sendItemBags(pl);
+        }
         Service.gI().sendThongBao(pl, "Đã kích hoạt danh hiệu [" + tpl.NAME + "]!");
     }
 
