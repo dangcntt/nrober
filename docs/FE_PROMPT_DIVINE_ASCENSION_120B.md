@@ -207,3 +207,38 @@ case 10:
 - [ ] Xác nhận không có thanh/chữ **"Tích Nộ"** nào xuất hiện bên nhánh Thần Hủy Diệt.
 - [ ] Xác nhận `SmallImage.cs` tải mượt `31900..32065` và Khiên gốc `3784` hiển thị nguyên bản.
 - [ ] Đạt `60 FPS`, `0` C# exception trong `Player.log` khi test Auto-Combo cả 2 nhánh.
+
+---
+
+## H23 — Fix Độ Sáng, Độ Nét & Thứ Tự Vẽ VFX Divine Ascension 120B (2027-01-02)
+
+> **Hiện trạng thực tế trong game:** Bộ VFX chạy thật bị **tối/mờ còn ~25% độ sáng** so với bản HTML5 mock (`lighter`) và bị cây cối/cảnh nền che đè vòng ấn, đồng hồ thời gian & vòng xích dưới chân.
+
+### 1. `GameProject/DragonBoy/Assets/Resources/DivineVFX/DivineAdditive.shader` *(lỗi mất 75% độ sáng!)*
+- **Nguyên nhân:** `DivineVfxManager.DrawAdd` gọi `UnityEngine.Graphics.DrawTexture(r, tex, addMat)`. Trong Unity, `Graphics.DrawTexture` luôn truyền vertex color mặc định **`v.color = (0.5, 0.5, 0.5, 0.5)`**. Shader hiện tại nhân `o.color = v.color * _Color;` rồi `col.rgb *= i.color.rgb * i.color.a;` $\Longrightarrow$ `0.5 × 0.5 = 0.25` (**mất đúng 75% độ sáng trên toàn bộ 18 skill**).
+- **Cách sửa:**
+  - Thêm property `_Intensity ("Intensity", Range(0.5, 4.0)) = 1.75` và khai báo `fixed _Intensity;`.
+  - Trong `vert`: đổi `o.color = v.color * _Color;` thành **`o.color = _Color;`** (bỏ `v.color` để lấy lại đủ `4×` độ sáng gốc).
+  - Trong `frag`:
+    ```hlsl
+    fixed4 col = tex2D(_MainTex, i.texcoord);
+    // Giữ nền đen tuyệt đối = 0 (không gây viền vuông), đẩy sáng lõi rực như HTML5 lighter
+    fixed luma = max(col.r, max(col.g, col.b));
+    fixed3 boosted = pow(max(col.rgb, 0.0001), 0.88) * step(0.02, luma);
+    col.rgb = boosted * i.color.rgb * i.color.a * _Intensity;
+    col.a = 1.0;
+    return col;
+    ```
+
+### 2. `GameProject/DragonBoy/Assets/Scripts/Assembly-CSharp/GameScr.cs` *(lỗi thứ tự vẽ)*
+- Chuyển dòng `Mod.DivineVfxManager.gI().PaintBehindEntities(g);` xuống **sau `paintBgItem(g, 3);`** (ngay trước khi vẽ `vMob` / `vCharInMap`).
+- Mục đích: ngăn cây cối, bụi cỏ và cảnh nền layer 3 vẽ đè lên vòng ấn, đồng hồ thời gian, hố đen, khe nứt và hào quang dưới chân.
+
+### 3. `GameProject/DragonBoy/Assets/Resources/DivineVFX/vfx_*.png.meta` & `DivineVfxManager.cs` *(độ nét & lõi sáng)*
+- Trong file `.meta` của đủ **20 texture `vfx_*.png`**:
+  - `mipmapEnabled: 0`
+  - `textureCompression: 0` *(Uncompressed / RGBA32 — tránh nén DXT gây mờ nét mảnh)*
+  - `filterMode: 1` *(Bilinear)*
+- Trong `DivineVfxManager.cs`: với các skill lớn (**`28, 29, 32, 34, 35, 39, 40, 41, 43, 44`**), ở `DrawAdd` vẽ thêm **1 pass lõi sáng nhẹ** (`scale = 0.78f`, `alpha = 0.55f`) để ánh sáng rực, rõ khối và sắc nét tương đương 100% bản HTML5 mock.
+- **Lưu ý phiên bản dữ liệu BE hiện tại:** `DataGame.vsData = 16` · `DataGame.vsSkill = 4` · `DataGame.vsItem = 31`.
+- Sau khi sửa: push lên `client-unity` và build lại bản mới để kéo đè `.exe` kiểm tra.
