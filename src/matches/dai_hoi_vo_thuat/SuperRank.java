@@ -322,7 +322,16 @@ public final class SuperRank implements Runnable {
         if (rival != null && !rivalLeftOrDisposed) {
             rivalLeftOrDisposed = true;
             disposeDHVT(rival);
-            rival.dispose();
+            try {
+                rival.leaveMap();
+            } catch (Exception ignored) {
+                try {
+                    rival.dispose();
+                } catch (Exception ignored2) {
+                }
+            } finally {
+                boss.Boss_Manager.OtherBossManager.gI().removeBoss(rival);
+            }
         }
 
         player = null;

@@ -410,6 +410,9 @@ public class Boss extends Player implements IBoss {
             return;
         }
         super.update();
+        if (this.nPoint == null) {
+            return;
+        }
         this.nPoint.mp = this.nPoint.mpg;
         if (this.effectSkill == null || this.effectSkill.isHaveEffectSkill() || (this.newSkill != null && this.newSkill.isStartSkillSpecial)) {
             return;

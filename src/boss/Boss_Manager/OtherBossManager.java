@@ -28,10 +28,16 @@ public class OtherBossManager extends BossManager {
                     if (boss == null) {
                         continue;
                     }
+                    if (boss.nPoint == null) {
+                        this.removeBoss(boss);
+                        continue;
+                    }
                     try {
                         boss.update();
                     } catch (Exception e) {
-                        Logger.logException(OtherBossManager.class, e);
+                        Logger.logException(OtherBossManager.class, e,
+                                "OtherBossManager error on " + boss.getClass().getSimpleName()
+                                + " id=" + boss.id + " status=" + boss.bossStatus);
                     }
                 }
                 Functions.sleep(Math.max(150 - (System.currentTimeMillis() - st), 10));

@@ -346,31 +346,34 @@ public abstract class SuperRank extends Boss {
 
     @Override
     public void leaveMap() {
-        if (playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone) && !playerAtt.lostByDeath) {
-            Service.gI().chat(this, ConstSuperRank.TEXT_CLONE_THUA);
-        } else {
-            Service.gI().chat(this, ConstSuperRank.TEXT_CLONE_THANG);
+        try {
+            if (playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone) && !playerAtt.lostByDeath) {
+                Service.gI().chat(this, ConstSuperRank.TEXT_CLONE_THUA);
+            } else {
+                Service.gI().chat(this, ConstSuperRank.TEXT_CLONE_THANG);
+            }
+            ChangeMapService.gI().exitMap(this);
+            if (this.player != null) {
+                this.player.dispose();
+                this.player = null;
+                this.pet = null;
+                this.itemTime = null;
+                this.inventory = null;
+                this.idMark = null;
+                this.effectSkill = null;
+                this.effectSkin = null;
+                this.playerIntrinsic = null;
+                this.rewardBlackBall = null;
+                this.setClothes = null;
+                this.nPoint = null;
+                this.fusion = null;
+            }
+        } finally {
+            this.lastZone = null;
+            this.lastTimeRest = System.currentTimeMillis();
+            this.changeStatus(BossStatus.REST);
+            OtherBossManager.gI().removeBoss(this);
+            this.dispose();
         }
-        ChangeMapService.gI().exitMap(this);
-        if (this.player != null) {
-            this.player.dispose();
-            this.player = null;
-            this.pet = null;
-            this.itemTime = null;
-            this.inventory = null;
-            this.idMark = null;
-            this.effectSkill = null;
-            this.effectSkin = null;
-            this.playerIntrinsic = null;
-            this.rewardBlackBall = null;
-            this.setClothes = null;
-            this.nPoint = null;
-            this.fusion = null;
-        }
-        this.lastZone = null;
-        this.lastTimeRest = System.currentTimeMillis();
-        this.changeStatus(BossStatus.REST);
-        OtherBossManager.gI().removeBoss(this);
-        this.dispose();
     }
 }

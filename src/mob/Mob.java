@@ -748,6 +748,25 @@ public class Mob {
                 list.add(it);
             } else if (Util.isTrue(dropRate3, 500)) {
                 ItemMap it = new ItemMap(zone, 935, 1, x, yEnd, player.id);
+                it.options.add(new Item.ItemOption(30, 1));
+                list.add(it);
+            }
+        }
+        if (MapService.gI().isMapUpPorata(mapid)
+                && InventoryService.gI().findItemBag(player, 921) != null) {
+
+            int dropRate1 = 10;
+            int dropRate2 = 5;
+            int dropRate3 = 1;
+
+            if (player.itemTime.isUseCoBonLa) {
+                dropRate1 += 5;
+                dropRate2 += 3;
+                dropRate3 += 1;
+            }
+
+            if (Util.isTrue(dropRate1, 100)) {
+                ItemMap it = new ItemMap(zone, 1820, 1, x, yEnd, player.id);
                 it.options.add(new Item.ItemOption(31, 1));
                 list.add(it);
             }
