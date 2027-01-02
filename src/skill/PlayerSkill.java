@@ -52,6 +52,14 @@ public class PlayerSkill {
             msg.writer().writeInt(skillShortCut.length);
             msg.writer().write(skillShortCut);
             player.sendMessage(msg);
+            if (skillSelect != null && skillSelect.template != null) {
+                msg.cleanup();
+                msg = Service.gI().messageSubCommand((byte) 61);
+                msg.writer().writeUTF("CSkill");
+                msg.writer().writeInt(1);
+                msg.writer().write(new byte[]{(byte) skillSelect.template.id});
+                player.sendMessage(msg);
+            }
         } catch (Exception e) {
             e.printStackTrace();
         } finally {

@@ -1231,7 +1231,7 @@ public class Service {
             msg.writer().writeLong(pl.nPoint.power);
             msg.writer().writeShort(0);
             msg.writer().writeShort(0);
-            msg.writer().writeByte(pl.gender);
+            msg.writer().writeByte(DivineAscensionService.getEffectiveNClassId(pl));
             ArrayList<Skill> skills = (ArrayList<Skill>) pl.playerSkill.skills;
             msg.writer().writeByte(pl.playerSkill.getSizeSkill());
             for (Skill skill : skills) {
@@ -3551,7 +3551,7 @@ public class Service {
             msg.writer().writeByte(Service.gI().getCurrLevel(pl));
             msg.writer().writeBoolean(false);
             msg.writer().writeByte(pl.typePk);
-            msg.writer().writeByte(pl.gender);
+            msg.writer().writeByte(DivineAscensionService.getEffectiveNClassId(pl));
             msg.writer().writeByte(pl.gender);
             msg.writer().writeShort(plHead);
             msg.writer().writeUTF(plName);

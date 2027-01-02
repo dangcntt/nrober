@@ -37,6 +37,22 @@ public class SkillUtil {
         return skill != null ? new Skill(skill) : null;
     }
 
+    public static Skill createSkillForClass(int nClassId, int tempId, int level) {
+        if (nClassId >= 0 && nClassId < Manager.NCLASS.size()) {
+            NClass nc = Manager.NCLASS.get(nClassId);
+            if (nc != null) {
+                SkillTemplate template = nc.getSkillTemplate(tempId);
+                if (template != null && template.skillss != null && level >= 1 && level <= template.skillss.size()) {
+                    Skill base = template.skillss.get(level - 1);
+                    if (base != null) {
+                        return new Skill(base);
+                    }
+                }
+            }
+        }
+        return createSkill(tempId, level);
+    }
+
     public static SkillTemplate findSkillTemplate(int tempId) {
         SkillTemplate template = nClassTD.getSkillTemplate(tempId);
         if (template == null) {

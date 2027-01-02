@@ -529,9 +529,44 @@ public class DivineAscensionService {
         }
     }
 
+    public static byte getEffectiveNClassId(Player pl) {
+        if (pl != null && pl.divineActive) {
+            if (pl.divinePath == ConstPlayer.DIVINE_PATH_THIEN_SU && server.Manager.NCLASS.size() > 3) {
+                return 3;
+            }
+            if (pl.divinePath == ConstPlayer.DIVINE_PATH_THAN_HUY_DIET && server.Manager.NCLASS.size() > 4) {
+                return 4;
+            }
+        }
+        return pl != null ? pl.gender : 0;
+    }
+
     // ==================== SKILL & INTRINSIC HELPERS ====================
+    private void syncSkillShortCutToCurrentSkills(Player player) {
+        if (player == null || player.playerSkill == null || player.playerSkill.skillShortCut == null) {
+            return;
+        }
+        byte[] sc = player.playerSkill.skillShortCut;
+        java.util.Arrays.fill(sc, (byte) -1);
+        int idx = 0;
+        if (player.playerSkill.skills != null) {
+            for (Skill s : player.playerSkill.skills) {
+                if (idx >= sc.length) {
+                    break;
+                }
+                if (s != null && s.skillId != -1 && s.template != null) {
+                    sc[idx++] = (byte) s.template.id;
+                }
+            }
+        }
+    }
+
     private void ensureDivineSkillsPresent(Player player) {
+        if (player == null || player.playerSkill == null || player.playerSkill.skills == null) {
+            return;
+        }
         int[] expected = getSkillIds(player.divinePath);
+        int nClassId = player.divinePath == ConstPlayer.DIVINE_PATH_THIEN_SU ? 3 : 4;
         boolean hasFirst = false;
         for (Skill s : player.playerSkill.skills) {
             if (s != null && s.template != null && s.template.id == expected[0]) {
@@ -541,6 +576,40 @@ public class DivineAscensionService {
         }
         if (!hasFirst) {
             applyDivineSkillSet(player, player.divinePath);
+            return;
+        }
+        // Normalize shared KHIEN_NANG_LUONG (19) to divine classId so skillId matches client nClass 3/4
+        for (int i = 0; i < player.playerSkill.skills.size(); i++) {
+            Skill s = player.playerSkill.skills.get(i);
+            if (s != null && s.template != null && s.template.id == Skill.KHIEN_NANG_LUONG
+                    && s.template.classId != nClassId) {
+                int pt = Math.max(1, s.point);
+                Skill replacement = SkillUtil.createSkillForClass(nClassId, Skill.KHIEN_NANG_LUONG, pt);
+                if (replacement != null) {
+                    replacement.lastTimeUseThisSkill = s.lastTimeUseThisSkill;
+                    replacement.currLevel = s.currLevel;
+                    player.playerSkill.skills.set(i, replacement);
+                    if (player.playerSkill.skillSelect == s) {
+                        player.playerSkill.skillSelect = replacement;
+                    }
+                }
+            }
+        }
+        if (player.playerSkill.skillSelect == null && !player.playerSkill.skills.isEmpty()) {
+            player.playerSkill.skillSelect = player.playerSkill.skills.get(0);
+        }
+        if (player.playerSkill.skillShortCut != null && player.playerSkill.skillShortCut.length > 0) {
+            byte firstShortcut = player.playerSkill.skillShortCut[0];
+            boolean matchesDivine = false;
+            for (int tid : expected) {
+                if (firstShortcut == (byte) tid) {
+                    matchesDivine = true;
+                    break;
+                }
+            }
+            if (!matchesDivine) {
+                syncSkillShortCutToCurrentSkills(player);
+            }
         }
     }
 
@@ -548,10 +617,11 @@ public class DivineAscensionService {
         if (player.playerSkill == null) {
             return;
         }
+        int nClassId = path == ConstPlayer.DIVINE_PATH_THIEN_SU ? 3 : 4;
         int[] ids = getSkillIds(path);
         List<Skill> newList = new ArrayList<>();
         for (int tid : ids) {
-            Skill sk = SkillUtil.createSkill(tid, 1);
+            Skill sk = SkillUtil.createSkillForClass(nClassId, tid, 1);
             if (sk != null) {
                 newList.add(sk);
             }
@@ -559,6 +629,7 @@ public class DivineAscensionService {
         if (!newList.isEmpty()) {
             player.playerSkill.skills = newList;
             player.playerSkill.skillSelect = newList.get(0);
+            syncSkillShortCutToCurrentSkills(player);
         }
     }
 
@@ -594,7 +665,7 @@ public class DivineAscensionService {
             List<Skill> restored = new ArrayList<>();
             for (JsonElement el : arr) {
                 JsonObject o = el.getAsJsonObject();
-                Skill sk = SkillUtil.createSkill(o.get("tid").getAsInt(), o.get("pt").getAsInt());
+                Skill sk = SkillUtil.createSkillForClass(player.gender, o.get("tid").getAsInt(), o.get("pt").getAsInt());
                 if (sk != null) {
                     restored.add(sk);
                 }
@@ -602,6 +673,7 @@ public class DivineAscensionService {
             if (!restored.isEmpty()) {
                 player.playerSkill.skills = restored;
                 player.playerSkill.skillSelect = restored.get(0);
+                syncSkillShortCutToCurrentSkills(player);
             }
         } catch (Exception e) {
             Logger.logException(DivineAscensionService.class, e, "restoreSkillsFromJson");
@@ -700,6 +772,9 @@ public class DivineAscensionService {
         }
         Service.gI().point(player);
         Service.gI().player(player);
+        if (player.playerSkill != null) {
+            player.playerSkill.sendSkillShortCut();
+        }
         Service.gI().Send_Caitrang(player);
         Service.gI().Send_Info_NV(player);
         broadcastDivineState(player);

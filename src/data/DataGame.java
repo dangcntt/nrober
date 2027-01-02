@@ -28,9 +28,9 @@ import player_system.Template.BgItem;
 
 public class DataGame {
 
-    public static byte vsData = 15;
+    public static byte vsData = 16;
     public static byte vsMap = 12;
-    public static byte vsSkill = 2;
+    public static byte vsSkill = 3;
     public static byte vsItem = 30;
     public static int vsRes = 3;
     public static short maxSmallVersion = 32767;
