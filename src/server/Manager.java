@@ -577,6 +577,8 @@ public final class Manager {
             Logger.success(Logger.GREEN + "Successfully loaded clan (" + CLANS.size() + "), clan next id: " + Clan.NEXT_ID + "\n");
 
             //load skill
+            int totalSkillTemplates = 0;
+            int totalSkillLevels = 0;
             try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from skill_template order by nclass_id, slot");
                     ResultSet rs = ps.executeQuery()) {
                 byte nClassId = -1;
@@ -604,16 +606,17 @@ public final class Manager {
                     skillTemplate.iconId = rs.getShort("icon_id");
                     skillTemplate.damInfo = rs.getString("dam_info");
                     nClass.skillTemplatess.add(skillTemplate);
+                    totalSkillTemplates++;
 
                     String rawSkills = rs.getString("skills");
-                    dataArray = rawSkills == null ? null : parseJsonArray(
-                            rawSkills
-                                    .replaceAll("\\[\"", "[")
-                                    .replaceAll("\"\\[", "[")
-                                    .replaceAll("\"\\]", "]")
-                                    .replaceAll("\\]\"", "]")
-                                    .replaceAll("\\}\",\"\\{", "},{")
-                    );
+                    String normalizedSkills = rawSkills == null ? null : rawSkills
+                            .replace("\\\"", "\"")
+                            .replaceAll("\\[\"", "[")
+                            .replaceAll("\"\\[", "[")
+                            .replaceAll("\"\\]", "]")
+                            .replaceAll("\\]\"", "]")
+                            .replaceAll("\\}\",\"\\{", "},{");
+                    dataArray = normalizedSkills == null ? null : parseJsonArray(normalizedSkills);
                     if (dataArray != null) {
                         for (int j = 0; j < dataArray.size(); j++) {
                             JSONObject dts = parseJsonObject(dataArray.get(j));
@@ -634,11 +637,12 @@ public final class Manager {
                             skill.price = Short.parseShort(String.valueOf(dts.get("price")));
                             skill.moreInfo = String.valueOf(dts.get("info"));
                             skillTemplate.skillss.add(skill);
+                            totalSkillLevels++;
                         }
                     }
                 }
             }
-            Logger.success(Logger.GREEN + "Successfully loaded skill (" + NCLASS.size() + ")\n");
+            Logger.success(Logger.GREEN + "Successfully loaded skill (" + NCLASS.size() + " classes, " + totalSkillTemplates + " templates, " + totalSkillLevels + " levels)\n");
 
             //load head avatar
             try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from head_avatar");
