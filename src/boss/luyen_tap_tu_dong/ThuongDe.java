@@ -8,6 +8,7 @@ import boss.BossesData;
 import static consts.BossType.PHOBAN;
 import services_dungeon.TrainingService;
 import player.Player;
+import map.Zone;
 import map.service.MapService;
 import services.Service;
 import map.service.ChangeMapService;
@@ -24,15 +25,20 @@ public class ThuongDe extends TrainingBoss {
 
     @Override
     public void joinMap() {
-        if (playerAtt.zone != null) {
+        if (playerAtt != null && playerAtt.zone != null) {
             this.zone = playerAtt.zone;
             ChangeMapService.gI().changeMap(this, this.zone, 408, 436);
             this.changeStatus(BossStatus.CHAT_S);
+        } else {
+            this.leaveMap();
         }
     }
 
     @Override
     public boolean chatS() {
+        if (playerAtt == null) {
+            return true;
+        }
         if (Util.canDoWithTime(lastTimeJoinMap, 4000)) {
             if (Util.canDoWithTime(lastTimeChatS, timeChatS)) {
                 if (this.doneChatS) {
@@ -56,7 +62,7 @@ public class ThuongDe extends TrainingBoss {
     public void afk() {
         if (Util.canDoWithTime(lastTimeAFK, 5000)) {
             this.changeStatus(BossStatus.LEAVE_MAP);
-            if (!isPlayerDie) {
+            if (!isPlayerDie && playerAtt != null) {
                 ChangeMapService.gI().changeMap(playerAtt, MapService.gI().getMapCanJoin(playerAtt, 45, 0), 354, 408);
             }
         }
@@ -64,20 +70,31 @@ public class ThuongDe extends TrainingBoss {
 
     @Override
     public void leaveMap() {
-        ChangeMapService.gI().exitMap(this);
-        Player npc = TrainingService.gI().getNonInteractiveNPC(zone, (int) this.id);
-        if (npc != null) {
-            this.nPoint.hp = this.nPoint.hpMax;
-            Service.gI().Send_Info_NV(this);
-            this.goToPlayer(npc, false);
-        } else {
-            TrainingService.gI().luyenTapEnd(playerAtt, (int) this.id);
+        try {
+            Zone prevZone = this.zone;
+            Player npc = prevZone != null ? TrainingService.gI().getNonInteractiveNPC(prevZone, (int) this.id) : null;
+            if (npc != null && prevZone != null) {
+                if (this.nPoint != null) {
+                    this.nPoint.hp = this.nPoint.hpMax;
+                    Service.gI().Send_Info_NV(this);
+                }
+                if (npc.location != null) {
+                    this.goToPlayer(npc, false);
+                }
+                ChangeMapService.gI().exitMap(this);
+            } else {
+                ChangeMapService.gI().exitMap(this);
+                if (playerAtt != null) {
+                    TrainingService.gI().luyenTapEnd(playerAtt, (int) this.id);
+                }
+            }
+        } finally {
+            this.zone = null;
+            this.lastZone = null;
+            this.lastTimeRest = System.currentTimeMillis();
+            this.changeStatus(BossStatus.REST);
+            OtherBossManager.gI().removeBoss(this);
+            this.dispose();
         }
-
-        this.lastZone = null;
-        this.lastTimeRest = System.currentTimeMillis();
-        this.changeStatus(BossStatus.REST);
-        OtherBossManager.gI().removeBoss(this);
-        this.dispose();
     }
 }

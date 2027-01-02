@@ -75,25 +75,31 @@ public class TauPayPay extends TrainingBoss {
 
     @Override
     public void leaveMap() {
-        ChangeMapService.gI().spaceShipArrive(this, (byte) 2, ChangeMapService.DEFAULT_SPACE_SHIP);
-        if (playerAtt != null) {
-            Message msg;
-            try {
-                msg = new Message(-6);
-                msg.writer().writeInt((int) this.id);
-                playerAtt.sendMessage(msg);
-                msg.cleanup();
-            } catch (IOException e) {
-                Logger.logException(MapService.class, e);
+        try {
+            ChangeMapService.gI().spaceShipArrive(this, (byte) 2, ChangeMapService.DEFAULT_SPACE_SHIP);
+            if (playerAtt != null) {
+                Message msg = null;
+                try {
+                    msg = new Message(-6);
+                    msg.writer().writeInt((int) this.id);
+                    playerAtt.sendMessage(msg);
+                } catch (IOException e) {
+                    Logger.logException(MapService.class, e);
+                } finally {
+                    if (msg != null) {
+                        msg.cleanup();
+                    }
+                }
             }
+            ChangeMapService.gI().exitMap(this);
+        } finally {
+            this.zone = null;
+            this.lastZone = null;
+            this.lastTimeRest = System.currentTimeMillis();
+            this.changeStatus(BossStatus.REST);
+            OtherBossManager.gI().removeBoss(this);
+            this.dispose();
         }
-        ChangeMapService.gI().exitMap(this);
-        this.zone = null;
-        this.lastZone = null;
-        this.lastTimeRest = System.currentTimeMillis();
-        this.changeStatus(BossStatus.REST);
-        OtherBossManager.gI().removeBoss(this);
-        this.dispose();
     }
 
     @Override

@@ -13,6 +13,7 @@ import java.io.IOException;
 import services_dungeon.TrainingService;
 import player.Player;
 import services.EffectSkillService;
+import map.Zone;
 import map.service.MapService;
 import services.PlayerService;
 import services.Service;
@@ -201,37 +202,43 @@ public abstract class TrainingBoss extends Boss {
 
     @Override
     public void leaveMap() {
-        ChangeMapService.gI().exitMap(this);
-        Player npc = TrainingService.gI().getNonInteractiveNPC(zone, (int) this.id);
-        if (npc != null) {
-            this.nPoint.hp = this.nPoint.hpMax;
-            Service.gI().Send_Info_NV(this);
-            this.goToPlayer(npc, false);
-        } else {
-            if (playerAtt != null) {
-                Message msg = null;
-                try {
-                    msg = new Message(-6);
-                    msg.writer().writeInt((int) this.id);
-                    playerAtt.sendMessage(msg);
-                    this.zone = null;
-                } catch (IOException e) {
-                    Logger.logException(MapService.class, e);
-                } finally {
-                    if (msg != null) {
-                        msg.cleanup();
-                    }
+        try {
+            Zone prevZone = this.zone;
+            Player npc = prevZone != null ? TrainingService.gI().getNonInteractiveNPC(prevZone, (int) this.id) : null;
+            if (npc != null && prevZone != null) {
+                if (this.nPoint != null) {
+                    this.nPoint.hp = this.nPoint.hpMax;
+                    Service.gI().Send_Info_NV(this);
                 }
-                TrainingService.gI().luyenTapEnd(playerAtt, (int) this.id);
+                if (npc.location != null) {
+                    this.goToPlayer(npc, false);
+                }
+                ChangeMapService.gI().exitMap(this);
             } else {
-                this.zone = null;
+                ChangeMapService.gI().exitMap(this);
+                if (playerAtt != null) {
+                    Message msg = null;
+                    try {
+                        msg = new Message(-6);
+                        msg.writer().writeInt((int) this.id);
+                        playerAtt.sendMessage(msg);
+                    } catch (IOException e) {
+                        Logger.logException(MapService.class, e);
+                    } finally {
+                        if (msg != null) {
+                            msg.cleanup();
+                        }
+                    }
+                    TrainingService.gI().luyenTapEnd(playerAtt, (int) this.id);
+                }
             }
+        } finally {
+            this.zone = null;
+            this.lastZone = null;
+            this.lastTimeRest = System.currentTimeMillis();
+            this.changeStatus(BossStatus.REST);
+            OtherBossManager.gI().removeBoss(this);
+            this.dispose();
         }
-
-        this.lastZone = null;
-        this.lastTimeRest = System.currentTimeMillis();
-        this.changeStatus(BossStatus.REST);
-        OtherBossManager.gI().removeBoss(this);
-        this.dispose();
     }
 }
