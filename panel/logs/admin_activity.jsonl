@@ -20,3 +20,42 @@
 {"time":"2026-12-22 10:07:09","actor":"Console Admin","module":"dashboard","message":"Đã tải lại trực tiếp 1 Giftcode vào bộ nhớ Server."}
 {"time":"2026-12-22 10:07:10","actor":"Console Admin","module":"dashboard","message":"Đã tải lại trực tiếp 93 NPC Template vào bộ nhớ Server."}
 {"time":"2026-12-22 10:29:48","actor":"Console Admin","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~0 MB)."}
+{"time":"2026-12-31 20:39:00","actor":"1","module":"dashboard","message":"Đã tải lại trực tiếp 22 Giftcode vào bộ nhớ Server."}
+{"time":"2026-12-31 20:49:08","actor":"1","module":"dashboard","message":"Đã tải lại trực tiếp 24 Giftcode vào bộ nhớ Server."}
+{"time":"2026-12-31 21:23:07","actor":"Console Admin","module":"dashboard","message":"Đang lưu toàn bộ dữ liệu và dừng máy chủ..."}
+{"time":"2026-12-31 21:38:45","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~52 MB)."}
+{"time":"2026-12-31 21:41:45","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~12 MB)."}
+{"time":"2026-12-31 21:52:31","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~0 MB)."}
+{"time":"2026-12-31 21:54:46","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~32 MB)."}
+{"time":"2026-12-31 21:58:06","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~263 MB)."}
+{"time":"2026-12-31 22:01:25","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~73 MB)."}
+{"time":"2026-12-31 22:06:49","actor":"dangcntt1","module":"dashboard","message":"Đã phát thông báo toàn máy chủ: lô các con vợ"}
+{"time":"2026-12-31 22:08:42","actor":"dangcntt1","module":"operations","message":"Đã áp dụng ngay Cấu hình Runtime & lưu Config.properties: EXP x2, Max/IP=3, MaxPlayer=1000, Wait=0s!"}
+{"time":"2026-12-31 22:08:49","actor":"dangcntt1","module":"operations","message":"Đã áp dụng ngay Cấu hình Runtime & lưu Config.properties: EXP x2, Max/IP=3, MaxPlayer=1000, Wait=0s!"}
+{"time":"2026-12-31 22:09:31","actor":"dangcntt1","module":"operations","message":"Đã áp dụng ngay Cấu hình Runtime & lưu Config.properties: EXP x2, Max/IP=3, MaxPlayer=1000, Wait=0s!"}
+{"time":"2026-12-31 22:09:33","actor":"dangcntt1","module":"operations","message":"Đã áp dụng ngay Cấu hình Runtime & lưu Config.properties: EXP x2, Max/IP=3, MaxPlayer=1000, Wait=0s!"}
+{"time":"2026-12-31 22:11:00","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~262 MB)."}
+{"time":"2026-12-31 22:16:50","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~165 MB)."}
+{"time":"2026-12-31 23:17:42","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2026-12-31 23:32:20","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2026-12-31 23:36:05","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2026-12-31 23:44:24","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2026-12-31 23:45:55","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2026-12-31 23:46:10","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2027-01-01 00:00:31","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2027-01-01 00:13:54","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2027-01-01 02:31:12","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2027-01-01 02:38:41","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2027-01-01 02:39:14","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2027-01-01 03:19:04","actor":"Console Admin","module":"dashboard","message":"Đang lưu toàn bộ dữ liệu và dừng máy chủ..."}
+{"time":"2027-01-01 03:22:03","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2027-01-01 03:23:22","actor":"Console Admin","module":"giftcodes","message":"Cập nhật Giftcode #1326 (OPENTEST7)"}
+{"time":"2027-01-01 03:24:21","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2027-01-01 03:27:47","actor":"Console Admin","module":"players","message":"Lưu toàn bộ hồ sơ nhân vật #1405 (noise)"}
+{"time":"2027-01-01 03:36:26","actor":"Console Admin","module":"bosses","message":"Gọi đồng loạt 76 Boss Thế Giới đang chờ"}
+{"time":"2027-01-01 07:43:07","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~0 MB)."}
+{"time":"2027-01-01 07:51:30","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~194 MB)."}
+{"time":"2027-01-01 08:22:16","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~0 MB)."}
+{"time":"2027-01-01 20:36:27","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~316 MB)."}
+{"time":"2027-01-01 20:36:28","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~1 MB)."}
+{"time":"2027-01-01 22:38:58","actor":"dangcntt1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~192 MB)."}
